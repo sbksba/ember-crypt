@@ -7,9 +7,34 @@
 // coordinates instead, and anything that should stand upright stays upright.
 
 export const TILE_W = 64;
-export const TILE_H = 32;
-/** Visual height of a wall block, in screen pixels. */
-export const WALL_H = 26;
+
+/**
+ * Camera tilt: tile height divided by tile width.
+ *
+ *   0.50  classic 2:1 isometry — widest and shortest, but the side faces of a
+ *         wall hide the tiles behind it
+ *   0.58  true 30-degree isometry
+ *   0.66  current setting
+ *   1.00  straight down, tiles become squares stood on a corner
+ *
+ * `?tilt=0.62` overrides it at runtime so the value can be dialled in against
+ * the real board instead of a mock-up. Out-of-range values are ignored rather
+ * than allowed to produce a degenerate projection.
+ */
+function readTilt(fallback) {
+  const raw = Number(new URLSearchParams(location.search).get('tilt'));
+  return Number.isFinite(raw) && raw >= 0.4 && raw <= 1 ? raw : fallback;
+}
+
+export const TILT = readTilt(0.66);
+export const TILE_H = Math.round(TILE_W * TILT);
+
+/**
+ * Visual height of a wall block. It has to shrink as the view flattens: tall
+ * walls on a shallow projection read as towers and swamp the floor. The curve
+ * is tuned so 0.50 gives 26px (the original look) and 1.00 gives almost none.
+ */
+export const WALL_H = Math.max(2, Math.round(52 * (1 - TILT)));
 
 export const GRID_W = 7;
 export const GRID_H = 7;

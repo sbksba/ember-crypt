@@ -45,6 +45,14 @@ class Scene {
     this.tileEls = new Map();
     this.interactive = true;
 
+    // The stylesheet draws tiles from these, so the projection stays defined in
+    // one place. Before this, style.css hard-coded half the tile height as a
+    // magic 16px, which silently broke the moment the tilt changed.
+    const css = document.documentElement.style;
+    css.setProperty('--t-w', TILE_W + 'px');
+    css.setProperty('--t-h', TILE_H + 'px');
+    css.setProperty('--t-h-half', TILE_H / 2 + 'px');
+
     this.board.style.width = BOARD_W + 'px';
     this.board.style.height = BOARD_H + 'px';
     this.buildTiles();

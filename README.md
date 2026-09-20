@@ -198,6 +198,15 @@ projectiles into the ground plane too. Coordinates are projected instead
 - **DOM** for what must stay clickable and readable: tiles, sprites, HUD. Walls
   are the same tiles, extruded by a single `clip-path` that collapses exactly
   onto the diamond when the height is zero.
+
+The camera tilt is one number, `TILT` in `iso.js` — tile height over tile width.
+0.50 is classic 2:1 isometry, 1.00 looks straight down. `WALL_H` is derived from
+it, because tall walls on a shallow projection read as towers. `main.js` pushes
+both into CSS custom properties at boot, so the stylesheet never repeats the
+geometry.
+
+Append `?tilt=0.62` to the URL to try a value against the real board without
+rebuilding. Anything outside 0.40 to 1.00 is ignored.
 - **Canvas** overlaid for the effects: hundreds of DOM particles will not hold
   60 fps on a phone.
 
