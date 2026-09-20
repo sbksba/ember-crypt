@@ -15,12 +15,14 @@ start menu.
 ## Getting started
 
 Everything runs through Podman; nothing to install on the host but Podman
-itself.
+itself. Building outside a container needs Rust 1.87 or newer — the floor is
+declared as `rust-version` in the workspace manifest.
 
 ```sh
 make            # list every target
 make test       # engine tests
 make serve      # compile the wasm and serve on http://localhost:8080
+make lan        # same, and print the address phones on your network use
 make bench N=500  # balance: two bots over 500 runs
 make check      # fmt --check, clippy and tests, as CI would
 ```
@@ -52,6 +54,47 @@ podman run --rm -p 8080:8080 ember-crypt
 The delivery image listens on **8080**, an unprivileged port, so it runs
 rootless with no `--cap-add` and no special setup. The `:Z` on the mount is for
 SELinux (Fedora, RHEL) and is harmless elsewhere.
+
+---
+
+## Letting other people test on their phones
+
+```sh
+make lan
+```
+
+It prints the address to open, a QR code to scan when `qrencode` is installed,
+and the firewall command if the port looks closed. Anyone on the same network
+then opens `http://<your-ip>:8080`.
+
+Three things usually get in the way, in decreasing order of likelihood.
+
+**The host firewall.** `podman run -p` already publishes on every interface, so
+nothing is missing on the container side. On Fedora, firewalld drops the
+incoming connection and phones simply hang:
+
+```sh
+sudo firewall-cmd --add-port=8080/tcp                  # until reboot
+sudo firewall-cmd --add-port=8080/tcp --permanent && sudo firewall-cmd --reload
+```
+
+**Client isolation on the access point.** Many routers — and nearly every guest
+network — stop devices from talking to each other. If the phone cannot reach the
+laptop at all, try a personal hotspot from the phone with the laptop joining it,
+which reverses the roles and sidesteps the setting.
+
+**The wrong address.** `make lan` reads the interface carrying the default
+route. On a machine with several networks, that may not be the one the phones
+are on; `ip -4 addr` shows them all.
+
+You do not need HTTPS. The game uses nothing that requires a secure context:
+WebAssembly, canvas, the Web Animations API and `localStorage` all work over
+plain HTTP on a private address. That also means no certificate warnings to talk
+your testers through.
+
+Phones cache aggressively, so after a rebuild ask them to pull down to refresh.
+The nginx configuration already serves everything `no-cache`, which makes that
+reliable rather than hopeful.
 
 ---
 
@@ -269,6 +312,11 @@ Run `make fmt` and commit the result. Formatting uses rustfmt defaults, with no
 
 `make check` is the gate to wire into a hook or a CI job: it runs
 `fmt --check`, clippy with `-D warnings`, and the test suite.
+
+**Compilation fails on `no method named is_multiple_of`**
+
+Your toolchain predates 1.87. Use the container (`make test` without
+`RUST_LOCAL`) or update rustup.
 
 **The board stays on the loading screen**
 

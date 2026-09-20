@@ -43,7 +43,7 @@ else
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help test bench wasm serve serve-local image dev-image fmt clippy check clean clean-volumes
+.PHONY: help test bench wasm serve serve-local lan image dev-image fmt clippy check clean clean-volumes
 
 help:
 	@echo "The Ember Crypt"
@@ -52,6 +52,7 @@ help:
 	@echo "  make bench [N=500]   balance report from two reference bots"
 	@echo "  make wasm            compile ocd-wasm into web/pkg"
 	@echo "  make serve [PORT=]   build and serve the game on :$(PORT)"
+	@echo "  make lan             same, plus the address phones on your network use"
 	@echo "  make image           build the delivery image only"
 	@echo "  make fmt clippy      format and lint"
 	@echo "  make check           fmt --check, clippy and tests, as CI would"
@@ -88,12 +89,42 @@ wasm: $(TOOLCHAIN)
 image: wasm
 	$(PODMAN) build -f Containerfile -t $(IMAGE_WEB) .
 
+# `-p` publishes on every interface, not just the loopback, so the container is
+# already reachable from the network. What is usually missing is a hole in the
+# host firewall — see the `lan` target.
+SERVE_CMD = $(PODMAN) run --rm -i $(TTY) -p "$(PORT):8080" --name $(IMAGE_WEB) $(IMAGE_WEB)
+
 ifeq ($(CONTAINERISED),1)
 serve: image
 	@echo "-> http://localhost:$(PORT)"
-	$(PODMAN) run --rm -i $(TTY) -p "$(PORT):8080" --name $(IMAGE_WEB) $(IMAGE_WEB)
+	$(SERVE_CMD)
+
+# Hand the game to phones on the same network: prints the address they should
+# open, a QR code when `qrencode` is installed, and the firewall command when
+# the port looks closed.
+lan: image
+	@ip=$$(ip route get 1.1.1.1 2>/dev/null | awk '{print $$7; exit}'); \
+	[ -n "$$ip" ] || ip=$$(hostname -I 2>/dev/null | awk '{print $$1}'); \
+	if [ -z "$$ip" ]; then echo "could not work out this machine's address"; exit 1; fi; \
+	url="http://$$ip:$(PORT)"; \
+	echo; echo "   $$url"; echo; \
+	if command -v qrencode >/dev/null 2>&1; then qrencode -t ANSIUTF8 "$$url"; \
+	else echo "   (install qrencode to get a scannable QR code here)"; fi; \
+	if command -v firewall-cmd >/dev/null 2>&1 && \
+	   ! firewall-cmd --query-port=$(PORT)/tcp >/dev/null 2>&1; then \
+	  echo; \
+	  echo "   Port $(PORT) looks closed in firewalld, so phones will just time out."; \
+	  echo "   Open it for this session:"; \
+	  echo "     sudo firewall-cmd --add-port=$(PORT)/tcp"; \
+	  echo "   Or for good:"; \
+	  echo "     sudo firewall-cmd --add-port=$(PORT)/tcp --permanent && sudo firewall-cmd --reload"; \
+	fi; \
+	echo
+	$(SERVE_CMD)
 else
 serve: serve-local
+
+lan: serve-local
 endif
 
 # Without podman a static server is enough; .wasm just has to go out with the
