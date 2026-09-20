@@ -1,0 +1,298 @@
+# The Ember Crypt
+
+A playable demo of a turn-based dungeon crawler: one 7x7 room, two minions, one
+boss. Rules engine in Rust, web front-end through wasm, animations driven by an
+event stream.
+
+Inspired in spirit by *One Card Dungeon* — the mechanics are rewritten, not
+lifted. None of the original name, rules text or art is used.
+
+The codebase is English. The game ships in English and French, chosen from a
+start menu.
+
+---
+
+## Getting started
+
+Everything runs through Podman; nothing to install on the host but Podman
+itself.
+
+```sh
+make            # list every target
+make test       # engine tests
+make serve      # compile the wasm and serve on http://localhost:8080
+make bench N=500  # balance: two bots over 500 runs
+make check      # fmt --check, clippy and tests, as CI would
+```
+
+If you prefer a local Rust toolchain (`rustup target add
+wasm32-unknown-unknown` plus `wasm-pack`), force it with `RUST_LOCAL=1 make
+serve`; the same fallback kicks in automatically when podman is missing, and the
+files are then served through a small Python server with the right MIME type
+for `.wasm`.
+
+### Podman by hand
+
+```sh
+# Dev image (Rust + wasm32 target + wasm-pack)
+podman build -f Containerfile.dev -t ember-crypt-dev .
+
+# Tests and compilation, with the cargo cache kept in named volumes
+podman run --rm -it -v "$PWD:/src:Z" \
+  -v ember-cargo-registry:/usr/local/cargo/registry \
+  -v ember-cargo-target:/src/target \
+  -w /src ember-crypt-dev \
+  wasm-pack build ocd-wasm --target web --out-dir ../web/pkg --release
+
+# Delivery image (multi-stage: builds, then keeps only the static files)
+podman build -f Containerfile -t ember-crypt .
+podman run --rm -p 8080:8080 ember-crypt
+```
+
+The delivery image listens on **8080**, an unprivileged port, so it runs
+rootless with no `--cap-add` and no special setup. The `:Z` on the mount is for
+SELinux (Fedora, RHEL) and is harmless elsewhere.
+
+---
+
+## Languages
+
+`web/js/i18n.js` is the only file holding player-facing copy. It carries one
+dictionary per language plus the picker shown in the start menu.
+
+Adding a language means two edits in that single file: one entry in `LANGUAGES`
+and one dictionary beside `en` and `fr`. Nothing else changes — static labels in
+`index.html` carry `data-i18n` attributes and are filled at boot and on every
+switch, and `t()` falls back to English for any key a dictionary has not
+translated yet.
+
+The chosen language is remembered in `localStorage`. On a first visit the
+browser preference decides, and `?lang=fr` overrides everything, which is handy
+for testing. A `?seed=` link skips the menu and drops straight into that run.
+
+Language names in the picker are always written in their own language, so the
+right one stays recognisable whatever is currently selected.
+
+---
+
+## How to play
+
+You get 3 action points per round and up to 4 ember.
+
+| Action | Cost | Effect |
+|---|---|---|
+| Move | 1 AP per tile (2 on rubble) | orthogonal, no diagonals |
+| Strike | 2 AP | 3 damage in melee, 20% critical |
+| Firebolt | 1 AP + 1 ember | straight line over 4 tiles, stops on the first target |
+| Frost nova | 2 AP + 2 ember | 2 damage all around, target loses its turn |
+| Blink | 1 AP + 1 ember | 3 tiles, walls ignored |
+
+One ember per round, two if you end on a brazier. The warden alternates melee
+and a flame lance: the lance is **announced one round ahead**, and the
+threatened tiles flash red. From round 12 the crypt drains you, harder and
+harder — that clock is what forces you to finish.
+
+Press anywhere during an animation to skip it. `×1` cycles the speed. `Undo`
+steps back.
+
+---
+
+## Architecture
+
+Three layers, separated by two contracts.
+
+```
+ocd-core   pure rules, no I/O and no clock
+   |       apply(&State, Action) -> Result<(State, Vec<Event>), RuleError>
+   v
+ocd-wasm   translation only, no gameplay decisions
+   |
+   v
+web/js     Director: the only place that talks in milliseconds
+```
+
+### Contract 1 — a run fits in `(seed, actions)`
+
+The PRNG is part of the state. Two identical `State` values produce exactly the
+same stream, so `rules::replay(seed, &actions)` rebuilds the state bit for bit.
+You get, for free:
+
+- **undo** — `Game::undo()` replays the truncated log, with no undo stack to
+  maintain;
+- **replay** — a run stores in a few dozen bytes;
+- **server-side validation** — a score is only accepted if it replays, without
+  duplicating a single line of logic.
+
+### Contract 2 — the core narrates, the view stages
+
+`apply` returns not just the new state but the list of what just happened:
+`Moved { path }`, `SpellCast { area }`, `Damaged { crit }`, `Telegraph`,
+`LanceFired`, and so on.
+
+None of those events carries a duration. Animating from a *diff* between two
+states does not work: you learn that a creature moved, not which way it went,
+nor whether it was knocked back or teleported. The path is in the event, so the
+on-screen trajectory is exactly the one the engine computed. A test fails if a
+timing field appears in `Event`.
+
+On the view side, `Director` keeps a queue, locks input while it plays, and
+always settles back on the engine's final state — even when skipped. The display
+therefore cannot drift away from the game.
+
+### Contract 3 — the interface does not know the rules
+
+`Game::hints()` returns the reachable tiles, the threatened tiles and the list
+of legal actions. Buttons grey themselves out from that list, and a test checks
+that every action `legal_actions` returns is genuinely applicable. If a button
+is enabled, the action goes through.
+
+### Rendering
+
+No `rotateX`/`rotateZ` on the container: that would flatten sprites and
+projectiles into the ground plane too. Coordinates are projected instead
+(`web/js/iso.js`), and whatever should stand upright does.
+
+- **DOM** for what must stay clickable and readable: tiles, sprites, HUD. Walls
+  are the same tiles, extruded by a single `clip-path` that collapses exactly
+  onto the diamond when the height is zero.
+- **Canvas** overlaid for the effects: hundreds of DOM particles will not hold
+  60 fps on a phone.
+
+Both layers read the same projection function, so a spark always lands on the
+tile it aims at.
+
+---
+
+## Balance
+
+`ocd-cli` pits two bots against the level and doubles as a test bench:
+
+```sh
+make bench N=500
+```
+
+Current tuning — warden 24 hp, player 14 hp, strike at 2 AP for 3 damage, drain
+from round 12:
+
+| Bot | Wins | Average length |
+|---|---|---|
+| greedy (charges, never retreats) | ~27% | ~7 rounds |
+| cautious (stalls, dodges) | low | ~16 rounds, dies to the drain |
+
+Both lose, for opposite reasons: charging costs too much, stalling lets the
+clock win. An attentive human should sit between the two. Adding the drain is
+what made the level playable — without it you could dodge forever on a 7x7 grid
+without ever closing the fight; 171 rounds were observed before the fix.
+
+---
+
+## Adding Elixir
+
+Right now the game is entirely client-side: there is nothing to run on a server.
+Elixir becomes relevant the day you want a daily seed, a leaderboard, saved runs
+or asynchronous play between players.
+
+The important part: **do not reimplement the rules in Elixir.** Reuse
+`ocd-core` through a Rustler NIF and you keep one implementation for two
+runtimes. That is the real argument for this Rust/Elixir pairing.
+
+```rust
+// native/ocd_nif/src/lib.rs
+#[rustler::nif(schedule = "DirtyCpu")]
+fn verify(seed: u64, actions: Vec<ActionTerm>) -> Result<Summary, Error> {
+    let actions: Vec<Action> = actions.into_iter().map(Into::into).collect();
+    let state = ocd_core::replay(seed, &actions)?;
+    Ok(Summary { victory: state.victory, turns: state.turn })
+}
+```
+
+```elixir
+# The server stores only the seed and the log: a few dozen bytes per run, and an
+# invalid score cannot get through the door.
+def submit(seed, actions) do
+  case OcdNif.verify(seed, actions) do
+    {:ok, %{victory: true, turns: t}} -> Leaderboard.record(seed, t, actions)
+    _ -> {:error, :invalid_run}
+  end
+end
+```
+
+Phoenix Channels is the right transport. LiveView fits less well here: the game
+state is local and highly interactive, and a server round trip per click would
+kill the animations.
+
+---
+
+## Troubleshooting
+
+**`wasm-opt` fails on "Bulk memory operations require bulk memory"**
+
+Since Rust 1.87 the `wasm32-unknown-unknown` target emits bulk-memory operations
+and non-trapping float-to-int conversions by default, while the `wasm-opt`
+bundled with wasm-pack validates against an older feature set. The `--enable-*`
+flags in the `[package.metadata.wasm-pack.profile.release]` block of
+`ocd-wasm/Cargo.toml` fix it. As a last resort, `wasm-opt = false`: the module
+stays functional, it is just about 15% larger.
+
+Worth knowing: when this error fires, compilation itself has already succeeded
+and `web/pkg/` holds a usable module.
+
+**The browser keeps the old bundle after a rebuild**
+
+Should not happen any more: `web/nginx.conf` serves everything `no-cache`
+(ETag revalidation, 304 while nothing changed). No filename carries a content
+hash — `ocd_wasm_bg.wasm` and `main.js` keep the same path across versions — so
+a long cache would silently serve the previous version.
+
+To check what the server actually sends:
+
+```sh
+curl -i http://127.0.0.1:8080/js/main.js | head -5
+```
+
+Use `127.0.0.1` rather than `localhost`: under rootless podman, `localhost` can
+resolve to `::1` while the container only listens on IPv4, and `curl -s` would
+hide the connection error. In the browser, Ctrl-Shift-R forces a reload past the
+cache; a private window is the cleanest test.
+
+**Cargo rebuilds nothing after an edit ("Finished in 0.03s")**
+
+The `ember-cargo-target` volume is shared across invocations and cargo compares
+modification times. An extracted archive restores old mtimes. The `wasm` target
+touches the sources before building; by hand, `find . -name '*.rs' -exec touch
+{} +` does the same. `make clean-volumes` wipes the caches outright.
+
+**The board stays on the loading screen**
+
+`web/pkg/` is missing or incomplete: run `make wasm` again. The browser
+console names the module that failed to import. The delivery image also checks
+every asset at build time and fails with `MISSING FILE: …` rather than serving
+silent 404s.
+
+---
+
+## Project status
+
+Verified:
+
+- `ocd-core` compiles and 14 integration tests pass (deterministic replay,
+  movement costs, ranges and lines of sight, boss telegraph, freeze, end
+  conditions, applicability of legal actions);
+- `ocd-cli` plays full runs and revalidates every log through `replay`;
+- `ocd-wasm` type-checks;
+- the isometric projection is tested (exact round trip over all 49 tiles);
+- the nginx configuration is validated and serves `.wasm` as `application/wasm`;
+- both dictionaries cover exactly the same 36 keys, every key used in the code
+  exists, and every selector the JavaScript queries is present in the markup;
+- the front-end runs in a browser.
+
+Next steps: several rooms chained together, pickups, a second attack pattern for
+the warden, and a daily-seed mode — which is where Elixir earns its keep.
+
+---
+
+## Licence
+
+MIT, see `LICENSE`. The Rust ecosystem usually dual-licenses MIT or Apache-2.0;
+if you want that here, add `LICENSE-APACHE` with the official Apache-2.0 text
+and set `license = "MIT OR Apache-2.0"` back in the workspace manifest.
