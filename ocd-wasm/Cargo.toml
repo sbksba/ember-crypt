@@ -1,0 +1,50 @@
+[package]
+name = "ocd-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "wasm-bindgen layer exposing ocd-core to the browser"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ocd-core = { path = "../ocd-core", features = ["serde"] }
+wasm-bindgen = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde-wasm-bindgen = "0.6"
+
+# Since Rust 1.87 the wasm32-unknown-unknown target emits bulk-memory operations
+# (memory.copy / memory.fill) and non-trapping float-to-int conversions
+# (i64.trunc_sat_*) by default. The wasm-opt that wasm-pack downloads validates
+# against an older feature set and rejects the module, so we spell out what it
+# must accept.
+#
+# Escape hatch if a stubborn wasm-opt persists: replace the line with
+# `wasm-opt = false`. About 15% larger, perfectly functional.
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = [
+  "-O3",
+  "--enable-bulk-memory",
+  "--enable-nontrapping-float-to-int",
+  "--enable-sign-ext",
+  "--enable-mutable-globals",
+  "--enable-reference-types",
+  "--enable-multivalue",
+]
+
+# Same treatment for the dev and profiling profiles, otherwise `wasm-pack build`
+# without `--release` hits the same wall.
+[package.metadata.wasm-pack.profile.dev]
+wasm-opt = false
+
+[package.metadata.wasm-pack.profile.profiling]
+wasm-opt = [
+  "-O",
+  "--enable-bulk-memory",
+  "--enable-nontrapping-float-to-int",
+  "--enable-sign-ext",
+  "--enable-mutable-globals",
+  "--enable-reference-types",
+  "--enable-multivalue",
+]
