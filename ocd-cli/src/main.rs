@@ -120,7 +120,16 @@ fn cautious_choice(s: &State) -> Action {
     if danger.contains(&ppos) {
         let escape = actions
             .iter()
-            .filter(|a| matches!(a, Action::MoveTo { .. } | Action::Cast { spell: SpellId::Blink, .. }))
+            .filter(|a| {
+                matches!(
+                    a,
+                    Action::MoveTo { .. }
+                        | Action::Cast {
+                            spell: SpellId::Blink,
+                            ..
+                        }
+                )
+            })
             .filter_map(|a| match a {
                 Action::MoveTo { to } | Action::Cast { target: to, .. } if !danger.contains(to) => {
                     Some((safety(to), *a))
@@ -135,10 +144,15 @@ fn cautious_choice(s: &State) -> Action {
 
     // 2. Surrounded: frost nova to break the pressure.
     if adjacent >= 2 {
-        if let Some(a) = actions
-            .iter()
-            .find(|a| matches!(a, Action::Cast { spell: SpellId::FrostNova, .. }))
-        {
+        if let Some(a) = actions.iter().find(|a| {
+            matches!(
+                a,
+                Action::Cast {
+                    spell: SpellId::FrostNova,
+                    ..
+                }
+            )
+        }) {
             return *a;
         }
     }
@@ -148,9 +162,11 @@ fn cautious_choice(s: &State) -> Action {
         let escape = actions
             .iter()
             .filter_map(|a| match a {
-                Action::MoveTo { to } | Action::Cast { spell: SpellId::Blink, target: to } => {
-                    Some((safety(to), *a))
-                }
+                Action::MoveTo { to }
+                | Action::Cast {
+                    spell: SpellId::Blink,
+                    target: to,
+                } => Some((safety(to), *a)),
                 _ => None,
             })
             .min_by_key(|(k, _)| *k);
@@ -165,9 +181,10 @@ fn cautious_choice(s: &State) -> Action {
         .filter(|a| matches!(a, Action::Attack { .. }))
         .collect();
     strikes.sort_by_key(|a| match a {
-        Action::Attack { target } => {
-            s.entity_at(*target).map(|e| e.kind != Kind::Warden).unwrap_or(true) as u8
-        }
+        Action::Attack { target } => s
+            .entity_at(*target)
+            .map(|e| e.kind != Kind::Warden)
+            .unwrap_or(true) as u8,
         _ => 9,
     });
     if let Some(a) = strikes.first() {

@@ -262,6 +262,14 @@ modification times. An extracted archive restores old mtimes. The `wasm` target
 touches the sources before building; by hand, `find . -name '*.rs' -exec touch
 {} +` does the same. `make clean-volumes` wipes the caches outright.
 
+**`make check` fails on `cargo fmt -- --check`**
+
+Run `make fmt` and commit the result. Formatting uses rustfmt defaults, with no
+`rustfmt.toml`, so a format-on-save editor stays in step on its own.
+
+`make check` is the gate to wire into a hook or a CI job: it runs
+`fmt --check`, clippy with `-D warnings`, and the test suite.
+
 **The board stays on the loading screen**
 
 `web/pkg/` is missing or incomplete: run `make wasm` again. The browser
@@ -272,6 +280,9 @@ silent 404s.
 ---
 
 ## Project status
+
+`make check` is the single command that says whether the tree is healthy:
+formatting, clippy under `-D warnings`, and the tests.
 
 Verified:
 

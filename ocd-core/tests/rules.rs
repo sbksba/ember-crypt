@@ -36,7 +36,10 @@ fn a_run_replays_exactly_from_its_seed() {
     ];
     let a = replay(7, &actions).unwrap();
     let b = replay(7, &actions).unwrap();
-    assert_eq!(a, b, "same seed plus same actions yields the same state, bit for bit");
+    assert_eq!(
+        a, b,
+        "same seed plus same actions yields the same state, bit for bit"
+    );
 
     let c = replay(8, &actions).unwrap();
     assert_ne!(a.rng, c.rng, "different seeds diverge");
@@ -99,7 +102,11 @@ fn firebolt_stops_on_the_first_creature() {
     let mut s = new_game(5);
     // Drop a minion in range, straight north of the player.
     let ppos = s.player().pos; // (3,6)
-    let victim = s.entities.iter_mut().find(|e| e.kind == Kind::Wretch).unwrap();
+    let victim = s
+        .entities
+        .iter_mut()
+        .find(|e| e.kind == Kind::Wretch)
+        .unwrap();
     victim.pos = Pos::new(3, 5);
     let vid = victim.id;
 
@@ -178,7 +185,10 @@ fn the_warden_telegraphs_its_lance_before_firing() {
         ev
     );
     let danger = s2.danger_tiles();
-    assert!(danger.contains(&Pos::new(3, 3)), "the player's tile is threatened");
+    assert!(
+        danger.contains(&Pos::new(3, 3)),
+        "the player's tile is threatened"
+    );
     assert_eq!(s2.player().hp, 14, "no damage on the announcing round");
 
     let (s3, ev3) = apply(&s2, Action::EndTurn).unwrap();
@@ -222,8 +232,15 @@ fn frost_nova_makes_an_enemy_lose_its_turn() {
     let hp_before = s2.player().hp;
     let (s3, ev) = apply(&s2, Action::EndTurn).unwrap();
     assert!(ev.iter().any(|e| matches!(e, Event::Blocked { .. })));
-    assert_eq!(s3.player().hp, hp_before, "the frozen minion did not strike");
-    assert!(!s3.get(wid).unwrap().slowed, "the freeze lasts one round only");
+    assert_eq!(
+        s3.player().hp,
+        hp_before,
+        "the frozen minion did not strike"
+    );
+    assert!(
+        !s3.get(wid).unwrap().slowed,
+        "the freeze lasts one round only"
+    );
 }
 
 #[test]
@@ -233,10 +250,18 @@ fn killing_the_boss_wins_the_run() {
     s.get_mut(bid).unwrap().pos = Pos::new(3, 5);
     s.get_mut(bid).unwrap().hp = 1;
 
-    let (s2, ev) = apply(&s, Action::Attack { target: Pos::new(3, 5) }).unwrap();
+    let (s2, ev) = apply(
+        &s,
+        Action::Attack {
+            target: Pos::new(3, 5),
+        },
+    )
+    .unwrap();
     assert_eq!(s2.victory, Some(true));
     assert_eq!(s2.phase, Phase::Over);
-    assert!(ev.iter().any(|e| matches!(e, Event::GameOver { victory: true, .. })));
+    assert!(ev
+        .iter()
+        .any(|e| matches!(e, Event::GameOver { victory: true, .. })));
     assert_eq!(apply(&s2, Action::EndTurn), Err(RuleError::GameOver));
 }
 
@@ -250,7 +275,9 @@ fn dropping_to_zero_hp_loses_the_run() {
 
     let (s2, ev) = apply(&s, Action::EndTurn).unwrap();
     assert_eq!(s2.victory, Some(false));
-    assert!(ev.iter().any(|e| matches!(e, Event::GameOver { victory: false, .. })));
+    assert!(ev
+        .iter()
+        .any(|e| matches!(e, Event::GameOver { victory: false, .. })));
 }
 
 #[test]

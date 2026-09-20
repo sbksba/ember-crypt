@@ -27,11 +27,18 @@ fn index(p: Pos) -> usize {
     (p.y * W + p.x) as usize
 }
 
+/// Cost to enter a tile, and the tile it was reached from (`None` at the
+/// origin).
+pub type Step = (u32, Option<Pos>);
+
+/// Dijkstra result, indexed by tile: `None` means unreachable within budget.
+pub type Reach = Vec<Option<Step>>;
+
 /// Dijkstra over the grid (rubble costs 2). Returns, for every tile, the
 /// cheapest cost and the tile it was reached from.
-pub fn reach(state: &State, from: Pos, budget: u32) -> Vec<Option<(u32, Option<Pos>)>> {
+pub fn reach(state: &State, from: Pos, budget: u32) -> Reach {
     let n = (W * H) as usize;
-    let mut best: Vec<Option<(u32, Option<Pos>)>> = vec![None; n];
+    let mut best: Reach = vec![None; n];
     best[index(from)] = Some((0, None));
 
     // Naive priority queue: the grid holds 49 tiles, which is plenty, and it
@@ -70,7 +77,7 @@ pub fn reach(state: &State, from: Pos, budget: u32) -> Vec<Option<(u32, Option<P
     best
 }
 
-fn rebuild_path(best: &[Option<(u32, Option<Pos>)>], from: Pos, to: Pos) -> Option<Vec<Pos>> {
+fn rebuild_path(best: &[Option<Step>], from: Pos, to: Pos) -> Option<Vec<Pos>> {
     best[index(to)]?;
     let mut path = vec![to];
     let mut cur = to;
@@ -158,7 +165,10 @@ fn deal_damage(state: &mut State, target: EntityId, amount: u32, crit: bool, out
         crit,
     });
     if dead {
-        out.push(Event::Died { who: target, at: pos });
+        out.push(Event::Died {
+            who: target,
+            at: pos,
+        });
         if let Some(e) = state.get_mut(target) {
             e.telegraph.clear();
         }
@@ -251,7 +261,11 @@ fn player_attack(s: &mut State, target: Pos, out: &mut Vec<Event>) -> Result<(),
     if !from.adjacent(target) {
         return Err(RuleError::OutOfRange);
     }
-    let Some(victim) = s.entity_at(target).filter(|e| e.kind.is_enemy()).map(|e| e.id) else {
+    let Some(victim) = s
+        .entity_at(target)
+        .filter(|e| e.kind.is_enemy())
+        .map(|e| e.id)
+    else {
         return Err(RuleError::NoTarget);
     };
 
@@ -445,7 +459,10 @@ fn step_toward(s: &mut State, id: EntityId, steps: u32, out: &mut Vec<Event>) {
     }
     let dest = *walked.last().unwrap();
     s.get_mut(id).unwrap().pos = dest;
-    out.push(Event::Moved { who: id, path: walked });
+    out.push(Event::Moved {
+        who: id,
+        path: walked,
+    });
 }
 
 fn melee(s: &mut State, id: EntityId, out: &mut Vec<Event>) -> bool {
@@ -514,6 +531,7 @@ fn warden_turn(s: &mut State, id: EntityId, out: &mut Vec<Event>) {
     maybe_spawn(s, id, out);
 }
 
+#[allow(clippy::manual_is_multiple_of)]
 fn maybe_spawn(s: &mut State, boss: EntityId, out: &mut Vec<Event>) {
     let Some(b) = s.get(boss) else { return };
     if !b.alive() || b.hp * 2 > b.max_hp {
@@ -638,7 +656,10 @@ pub fn legal_actions(state: &State) -> Vec<Action> {
                     }
                 }
             }
-            SpellId::FrostNova => out.push(Action::Cast { spell, target: from }),
+            SpellId::FrostNova => out.push(Action::Cast {
+                spell,
+                target: from,
+            }),
             SpellId::Blink => {
                 for y in 0..H {
                     for x in 0..W {

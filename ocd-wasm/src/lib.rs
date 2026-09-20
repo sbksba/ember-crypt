@@ -77,7 +77,8 @@ struct Hints {
 /// of failing the whole serialization.
 fn to_js<T: Serialize>(v: &T) -> Result<JsValue, JsValue> {
     let ser = serde_wasm_bindgen::Serializer::new().serialize_large_number_types_as_bigints(true);
-    v.serialize(&ser).map_err(|e| JsValue::from_str(&e.to_string()))
+    v.serialize(&ser)
+        .map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
 #[wasm_bindgen]
@@ -167,8 +168,8 @@ impl Game {
 /// a score is only accepted if it replays.
 #[wasm_bindgen]
 pub fn verify(seed: f64, actions: JsValue) -> Result<JsValue, JsValue> {
-    let actions: Vec<Action> = serde_wasm_bindgen::from_value(actions)
-        .map_err(|e| JsValue::from_str(&e.to_string()))?;
+    let actions: Vec<Action> =
+        serde_wasm_bindgen::from_value(actions).map_err(|e| JsValue::from_str(&e.to_string()))?;
     let state =
         ocd_core::replay(seed as u64, &actions).map_err(|e| JsValue::from_str(&e.to_string()))?;
     to_js(&Verdict {

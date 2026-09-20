@@ -16,10 +16,17 @@ use crate::state::{EntityId, Kind, SpellId};
 )]
 pub enum Event {
     /// A full round begins (player phase).
-    TurnStarted { turn: u32, ap: u32, ember: u32 },
+    TurnStarted {
+        turn: u32,
+        ap: u32,
+        ember: u32,
+    },
     /// Tile-by-tile path, starting tile included. The view interpolates between
     /// consecutive tiles.
-    Moved { who: EntityId, path: Vec<Pos> },
+    Moved {
+        who: EntityId,
+        path: Vec<Pos>,
+    },
     /// Melee wind-up, so the swing can play before damage lands.
     AttackSwing {
         who: EntityId,
@@ -56,18 +63,39 @@ pub enum Event {
     },
     /// The warden announces its flame lance; the view paints the threatened
     /// tiles red for the whole following round.
-    Telegraph { who: EntityId, area: Vec<Pos> },
+    Telegraph {
+        who: EntityId,
+        area: Vec<Pos>,
+    },
     /// The telegraphed lance goes off.
-    LanceFired { who: EntityId, area: Vec<Pos> },
-    Blocked { who: EntityId, at: Pos },
+    LanceFired {
+        who: EntityId,
+        area: Vec<Pos>,
+    },
+    Blocked {
+        who: EntityId,
+        at: Pos,
+    },
     /// The embers die down. From a given round on, the crypt drains the player,
     /// harder and harder. This is the run's clock: without it you could flee
     /// forever on a 7x7 grid.
-    EmbersDying { damage: u32 },
-    EmberChanged { value: u32, delta: i32 },
-    ApChanged { value: u32 },
-    PhaseChanged { phase: Phase },
-    GameOver { victory: bool, turns: u32 },
+    EmbersDying {
+        damage: u32,
+    },
+    EmberChanged {
+        value: u32,
+        delta: i32,
+    },
+    ApChanged {
+        value: u32,
+    },
+    PhaseChanged {
+        phase: Phase,
+    },
+    GameOver {
+        victory: bool,
+        turns: u32,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

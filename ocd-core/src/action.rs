@@ -11,10 +11,17 @@ use crate::state::SpellId;
 )]
 pub enum Action {
     /// Move to a tile reachable with the remaining action points.
-    MoveTo { to: Pos },
+    MoveTo {
+        to: Pos,
+    },
     /// Melee attack on an adjacent tile.
-    Attack { target: Pos },
-    Cast { spell: SpellId, target: Pos },
+    Attack {
+        target: Pos,
+    },
+    Cast {
+        spell: SpellId,
+        target: Pos,
+    },
     EndTurn,
 }
 
