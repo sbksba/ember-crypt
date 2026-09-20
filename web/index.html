@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Ember Crypt</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<!-- Player-facing copy lives in web/js/i18n.js. Elements carrying `data-i18n`
+     are filled at boot and again on every language change; nothing readable
+     should be hard-coded here. -->
+<div id="loading">Ember Crypt</div>
+
+<main id="app" data-phase="player" data-busy="false">
+
+  <header class="hud">
+    <div class="hud__row">
+      <div class="gauge" id="hp">
+        <span class="gauge__label" data-i18n="hudVitality"></span>
+        <span class="gauge__track"><i id="hp-fill"></i></span>
+        <span class="gauge__num" id="hp-text">14 / 14</span>
+      </div>
+      <button id="speed" class="chip" data-v="1" data-i18n-title="hudSpeed">×1</button>
+    </div>
+
+    <div class="hud__row hud__row--meters">
+      <div class="meter">
+        <span class="meter__label" data-i18n="hudAction"></span>
+        <span class="pips" id="ap"></span>
+      </div>
+      <div class="meter">
+        <span class="meter__label" data-i18n="hudEmber"></span>
+        <span class="pips pips--ember" id="ember"></span>
+      </div>
+      <div class="meter meter--turn">
+        <span class="meter__label" data-i18n="hudRound"></span>
+        <strong id="turn">1</strong>
+      </div>
+    </div>
+
+    <div class="gauge gauge--boss" id="boss" hidden>
+      <span class="gauge__label" data-i18n="actorWarden"></span>
+      <span class="gauge__track"><i id="boss-fill"></i></span>
+      <span class="gauge__num" id="boss-text"></span>
+    </div>
+  </header>
+
+  <div id="stage">
+    <div id="board">
+      <div id="tiles"></div>
+      <canvas id="fx"></canvas>
+      <div id="actors"></div>
+    </div>
+    <p id="decay" aria-live="polite"></p>
+    <p id="log" aria-live="polite"></p>
+  </div>
+
+  <footer class="bar">
+    <div class="bar__spells" id="spells"></div>
+    <div class="bar__acts">
+      <button id="undo" class="btn btn--ghost" type="button" data-i18n="btnUndo"></button>
+      <button id="end-turn" class="btn btn--primary" type="button" data-i18n="btnEndTurn"></button>
+      <button id="new" class="btn btn--ghost" type="button" data-i18n="btnNewRun"></button>
+    </div>
+    <p class="bar__seed"><span data-i18n="seedLabel"></span> <span id="seed">—</span></p>
+  </footer>
+
+  <div id="menu" hidden>
+    <div class="card card--menu">
+      <h1 class="card__title">Ember Crypt</h1>
+      <p class="card__sub" data-i18n="menuTagline"></p>
+      <p class="card__legend" data-i18n="menuLanguage"></p>
+      <div class="langs" id="langs" role="group"></div>
+      <button id="play" class="btn btn--primary" type="button" data-i18n="menuPlay"></button>
+    </div>
+  </div>
+
+  <div id="end" hidden>
+    <div class="card">
+      <h2 class="card__title"></h2>
+      <p class="card__sub"></p>
+      <button id="again" class="btn btn--primary" type="button" data-i18n="btnRestart"></button>
+      <button id="to-menu" class="btn btn--ghost" type="button" data-i18n="btnMenu"></button>
+    </div>
+  </div>
+</main>
+
+<script>
+// If `web/pkg/` is missing, the module import fails silently and the screen
+// stays on the loading veil. Say what to do instead.
+window.addEventListener('error', (e) => {
+  if (!(e.target instanceof HTMLScriptElement) && !String(e.message).includes('import')) return;
+  const l = document.getElementById('loading');
+  if (l) l.innerHTML = 'Missing wasm module.<br><code>wasm-pack build ocd-wasm --target web --out-dir ../web/pkg</code>';
+}, true);
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
