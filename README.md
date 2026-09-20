@@ -191,6 +191,24 @@ previews in the game's isometric projection, and round-trips the text format —
 paste a prefab in, edit, copy it back out. Its validation mirrors
 `prefab.rs`, so it will not let you export a file the engine would reject.
 
+### Community maps
+
+A hand-drawn dungeon is a prefab of kind `dungeon`, played as-is with no
+generation. It travels as a single link — `?map=<code>` — so the game accepts
+contributions with no backend at all, and the start menu takes pasted text for
+when a chat client mangles a long URL.
+
+```sh
+make validate MAP=my-dungeon.map   # parse, then check it is actually playable
+make play-map MAP=my-dungeon.map   # watch a bot walk it
+make share    MAP=my-dungeon.map   # print the link
+```
+
+A run on a community map is `(fingerprint, seed, actions)` rather than
+`(seed, actions)`: the fingerprint pins the score to that exact map text.
+
+`docs/MAKING-MAPS.md` is the full walkthrough for contributors.
+
 ### Surveying the generator
 
 `make survey` is the guard against a bad tuning pass. It reports how many seeds

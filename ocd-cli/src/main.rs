@@ -8,13 +8,17 @@
 //! cargo run -p ocd-cli -- --survey 500       scan seeds for broken output
 //! cargo run -p ocd-cli -- --bench 500        balance, two bots
 //! cargo run -p ocd-cli -- --check-prefab ocd-core/prefabs/chandelier.map
+//! cargo run -p ocd-cli -- --validate  my-dungeon.map    parse and check
+//! cargo run -p ocd-cli -- --play-map  my-dungeon.map    watch a bot play it
+//! cargo run -p ocd-cli -- --share     my-dungeon.map    print a share link
 //! ```
 
 use ocd_core::event::Phase;
 use ocd_core::rules::{legal_actions, reach};
-use ocd_core::prefab;
+use ocd_core::prefab::{self, Kind as PrefabKind};
+use ocd_core::share;
 use ocd_core::state::{Kind, Tile};
-use ocd_core::{apply, new_game, replay, Action, Event, Pos, SpellId, State};
+use ocd_core::{apply, new_game, new_game_from, replay, Action, Event, Pos, SpellId, State};
 
 /// Renders what the player can actually see. Unlit tiles print as blank, which
 /// is the quickest way to eyeball whether the field of view behaves.
@@ -245,7 +249,11 @@ fn cautious_choice(s: &State) -> Action {
 }
 
 fn play_one(seed: u64, verbose: bool, choose: fn(&State) -> Action) -> (bool, u32, Vec<Action>) {
-    let mut s = new_game(seed);
+    play_from(new_game(seed), verbose, choose)
+}
+
+fn play_from(start: State, verbose: bool, choose: fn(&State) -> Action) -> (bool, u32, Vec<Action>) {
+    let mut s = start;
     let mut log = Vec::new();
     let mut guard = 0;
     while s.victory.is_none() && guard < 400 {
@@ -367,6 +375,51 @@ fn survey(n: u64) {
     println!("  walkable tiles    : avg {:.0} of {}", avg(&floors), new_game(0).dims.len());
 }
 
+fn read(path: &str) -> String {
+    std::fs::read_to_string(path).unwrap_or_else(|e| {
+        eprintln!("cannot read {}: {}", path, e);
+        std::process::exit(2);
+    })
+}
+
+/// Parses *and* validates. Parsing proves the text is well formed; validation
+/// proves the map is playable — a warden you cannot walk to is perfectly valid
+/// text and a ruined dungeon.
+fn validate_map(path: &str) -> prefab::Prefab {
+    let src = read(path);
+    let p = prefab::parse(&src).unwrap_or_else(|e| {
+        eprintln!("{}: {}", path, e);
+        std::process::exit(1);
+    });
+    let issues = prefab::validate(&p);
+    println!("{}: {:?}, {}x{}, fingerprint {:016x}", p.name, p.kind, p.w, p.h, prefab::fingerprint(&src));
+    if issues.is_empty() {
+        println!("  valid");
+    } else {
+        for i in &issues {
+            println!("  problem: {}", i);
+        }
+        std::process::exit(1);
+    }
+    p
+}
+
+fn share_link(path: &str) {
+    let src = read(path);
+    let code = share::encode(&src);
+    // Round-trip before printing: a link that does not decode is worse than no
+    // link, because the person who receives it has no way to tell.
+    match share::decode(&code) {
+        Ok(back) if back == src => {}
+        _ => {
+            eprintln!("{}: the share code does not round-trip, refusing to print it", path);
+            std::process::exit(1);
+        }
+    }
+    println!("http://localhost:8080/?map={}", code);
+    println!("({} characters)", code.len());
+}
+
 fn check_prefab(path: &str) {
     let src = match std::fs::read_to_string(path) {
         Ok(s) => s,
@@ -402,6 +455,45 @@ fn main() {
             .and_then(|i| args.get(i + 1))
             .and_then(|v| v.parse().ok())
     };
+
+    if let Some(i) = args.iter().position(|a| a == "--validate") {
+        match args.get(i + 1) {
+            Some(path) => {
+                validate_map(path);
+            }
+            None => eprintln!("--validate needs a path"),
+        }
+        return;
+    }
+
+    if let Some(i) = args.iter().position(|a| a == "--share") {
+        match args.get(i + 1) {
+            Some(path) => share_link(path),
+            None => eprintln!("--share needs a path"),
+        }
+        return;
+    }
+
+    if let Some(i) = args.iter().position(|a| a == "--play-map") {
+        let path = args.get(i + 1).cloned().unwrap_or_default();
+        let plan = validate_map(&path);
+        if plan.kind != PrefabKind::Dungeon {
+            eprintln!("{} is a {:?}, not a dungeon", path, plan.kind);
+            std::process::exit(1);
+        }
+        let seed = arg("--seed").unwrap_or(42);
+        let s = new_game_from(seed, &plan).unwrap_or_else(|issues| {
+            for i in issues {
+                eprintln!("  {}", i);
+            }
+            std::process::exit(1);
+        });
+        println!("seed {}", seed);
+        print!("{}", render_full(&s));
+        let (won, rounds, _) = play_from(s, true, cautious_choice);
+        println!("{} in {} rounds", if won { "VICTORY" } else { "DEFEAT" }, rounds);
+        return;
+    }
 
     if let Some(i) = args.iter().position(|a| a == "--check-prefab") {
         match args.get(i + 1) {

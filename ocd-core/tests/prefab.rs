@@ -81,3 +81,93 @@ fn the_shipped_arena_is_valid_and_playable() {
         );
     }
 }
+
+// ---------------------------------------------------------------------------
+// Community maps: validation, sharing, playing
+// ---------------------------------------------------------------------------
+
+use ocd_core::prefab::Issue;
+use ocd_core::{new_game_from, share};
+
+const DUNGEON: &str = include_str!("../prefabs/example-dungeon.map");
+
+#[test]
+fn the_example_dungeon_validates_and_plays() {
+    let p = prefab::parse(DUNGEON).unwrap();
+    assert_eq!(p.kind, Kind::Dungeon);
+    assert!(prefab::validate(&p).is_empty(), "{:?}", prefab::validate(&p));
+
+    let s = new_game_from(7, &p).expect("a validated dungeon builds");
+    assert_eq!(s.dimensions(), (p.w, p.h));
+    assert!(s.boss().is_some());
+    assert!(!s.in_arena(s.player().pos), "the player starts outside the arena");
+    assert!(s.is_visible(s.player().pos));
+}
+
+#[test]
+fn a_dungeon_whose_warden_is_walled_off_is_rejected() {
+    // The one failure a map author cannot see by looking: the text is perfectly
+    // well formed, and the boss is simply unreachable.
+    let sealed = "name: sealed\nkind: dungeon\n---\n\
+                  #########\n\
+                  #@......#\n\
+                  #########\n\
+                  #==W==..#\n\
+                  #########\n";
+    let p = prefab::parse(sealed).unwrap();
+    assert!(prefab::validate(&p).contains(&Issue::WardenUnreachable));
+    assert!(new_game_from(1, &p).is_err());
+}
+
+#[test]
+fn dungeons_need_exactly_one_start_one_warden_and_an_arena() {
+    let missing = "name: bare\nkind: dungeon\n---\n#####\n#...#\n#####\n";
+    let p = prefab::parse(missing).unwrap();
+    let issues = prefab::validate(&p);
+    assert!(issues.contains(&Issue::NoPlayerStart));
+    assert!(issues.contains(&Issue::WardenCount(0)));
+    assert!(issues.contains(&Issue::NoArena));
+}
+
+#[test]
+fn oversized_maps_are_refused_at_parse_time() {
+    // A shared map is untrusted input; without a ceiling a pasted header could
+    // ask for a grid of millions of tiles.
+    let row = "#".repeat((prefab::MAX_W + 1) as usize);
+    let src = format!("name: huge\nkind: dungeon\n---\n{row}\n");
+    assert!(matches!(
+        prefab::parse(&src),
+        Err(prefab::PrefabError::TooLarge { .. })
+    ));
+}
+
+#[test]
+fn a_share_code_round_trips() {
+    for src in [DUNGEON, "name: x\nkind: room\n---\n#+#\n#.#\n###\n", "a", "ab", "abc"] {
+        let code = share::encode(src);
+        assert!(
+            !code.contains('+') && !code.contains('/') && !code.contains('='),
+            "share codes must survive a query string unescaped"
+        );
+        assert_eq!(share::decode(&code).unwrap(), src);
+    }
+}
+
+#[test]
+fn a_mangled_share_code_fails_instead_of_producing_rubbish() {
+    let code = share::encode(DUNGEON);
+    assert!(share::decode(&format!("{code}!")).is_err());
+    // Chat clients wrap long links, so whitespace has to survive the trip.
+    let wrapped = format!("{}\n{}", &code[..40], &code[40..]);
+    assert_eq!(share::decode(&wrapped).unwrap(), DUNGEON);
+}
+
+#[test]
+fn the_fingerprint_identifies_a_map_but_ignores_line_endings() {
+    let a = prefab::fingerprint(DUNGEON);
+    assert_eq!(a, prefab::fingerprint(&DUNGEON.replace('\n', "\r\n")));
+    // One widened corridor is a different map, and a score earned on one must
+    // not validate against the other.
+    let tampered = DUNGEON.replacen('#', ".", 1);
+    assert_ne!(a, prefab::fingerprint(&tampered));
+}

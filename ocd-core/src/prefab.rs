@@ -34,6 +34,10 @@ use crate::state::Tile;
 )]
 pub enum Marker {
     PlayerStart,
+    /// Marks a tile as part of the boss arena. The arena is the bounding box of
+    /// these, which lets an author draw any shape and still get one rectangle
+    /// for the clock to test against.
+    Arena,
     Warden,
     Wretch,
     /// Corridors may only attach to the prefab here. Without doors the
@@ -48,9 +52,18 @@ pub enum Marker {
     serde(rename_all = "camelCase")
 )]
 pub enum Kind {
+    /// A room the generator may stamp into a dungeon.
     Room,
+    /// The boss room the generator stamps at the far end.
     Arena,
+    /// A complete hand-drawn dungeon, played as-is with no generation.
+    Dungeon,
 }
+
+/// Bounds on anything loaded at run time. A shared map is untrusted input, and
+/// without a ceiling a pasted header could ask for a grid of millions of tiles.
+pub const MAX_W: i32 = 80;
+pub const MAX_H: i32 = 60;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -74,6 +87,7 @@ pub enum PrefabError {
     RaggedRow { row: usize, width: usize, expected: usize },
     UnknownGlyph { row: usize, col: usize, glyph: char },
     NoDoor,
+    TooLarge { w: i32, h: i32 },
 }
 
 impl core::fmt::Display for PrefabError {
@@ -90,6 +104,9 @@ impl core::fmt::Display for PrefabError {
                 write!(f, "unknown glyph {glyph:?} at row {row}, column {col}")
             }
             PrefabError::NoDoor => write!(f, "no + door, so nothing can connect to it"),
+            PrefabError::TooLarge { w, h } => {
+                write!(f, "{w}x{h} exceeds the {MAX_W}x{MAX_H} limit")
+            }
         }
     }
 }
@@ -128,6 +145,7 @@ pub fn parse(src: &str) -> Result<Prefab, PrefabError> {
             kind = match v.trim() {
                 "arena" => Kind::Arena,
                 "room" => Kind::Room,
+                "dungeon" => Kind::Dungeon,
                 other => return Err(PrefabError::UnknownKind(other.to_string())),
             };
         }
@@ -181,6 +199,10 @@ pub fn parse(src: &str) -> Result<Prefab, PrefabError> {
                     markers.push((Marker::Door, p));
                     Tile::Floor
                 }
+                '=' => {
+                    markers.push((Marker::Arena, p));
+                    Tile::Floor
+                }
                 other => {
                     return Err(PrefabError::UnknownGlyph {
                         row: y,
@@ -193,7 +215,16 @@ pub fn parse(src: &str) -> Result<Prefab, PrefabError> {
         }
     }
 
-    if !markers.iter().any(|(k, _)| *k == Marker::Door) {
+    if w as i32 > MAX_W || rows.len() as i32 > MAX_H {
+        return Err(PrefabError::TooLarge {
+            w: w as i32,
+            h: rows.len() as i32,
+        });
+    }
+    // A dungeon is complete in itself, so it needs no door; every other kind
+    // exists to be joined to something.
+    let kind_needs_door = !matches!(kind, Kind::Dungeon);
+    if kind_needs_door && !markers.iter().any(|(k, _)| *k == Marker::Door) {
         return Err(PrefabError::NoDoor);
     }
 
@@ -216,6 +247,7 @@ pub fn render(p: &Prefab) -> String {
         match p.kind {
             Kind::Arena => "arena",
             Kind::Room => "room",
+            Kind::Dungeon => "dungeon",
         }
     );
     for y in 0..p.h {
@@ -227,6 +259,7 @@ pub fn render(p: &Prefab) -> String {
                 Some(Marker::Warden) => 'W',
                 Some(Marker::Wretch) => 'w',
                 Some(Marker::Door) => '+',
+                Some(Marker::Arena) => '=',
                 None => match p.tile(pos) {
                     Tile::Wall => '#',
                     Tile::Floor => '.',
@@ -238,4 +271,140 @@ pub fn render(p: &Prefab) -> String {
         out.push('\n');
     }
     out
+}
+
+// ---------------------------------------------------------------------------
+// Validation
+// ---------------------------------------------------------------------------
+
+/// Everything wrong with a prefab that parsing alone cannot catch.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Issue {
+    NoPlayerStart,
+    ManyPlayerStarts(usize),
+    WardenCount(usize),
+    NoArena,
+    /// The single failure that ruins a dungeon silently: you can walk the whole
+    /// map and never reach the boss.
+    WardenUnreachable,
+    MarkerInWall(Pos),
+    DoorNotOnEdge(Pos),
+}
+
+impl core::fmt::Display for Issue {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Issue::NoPlayerStart => write!(f, "no @ player start"),
+            Issue::ManyPlayerStarts(n) => write!(f, "{n} player starts, expected one"),
+            Issue::WardenCount(n) => write!(f, "{n} wardens, expected exactly one"),
+            Issue::NoArena => write!(f, "no = tiles marking the boss arena"),
+            Issue::WardenUnreachable => write!(f, "the warden cannot be walked to from the start"),
+            Issue::MarkerInWall(p) => write!(f, "a marker sits inside a wall at {},{}", p.x, p.y),
+            Issue::DoorNotOnEdge(p) => write!(f, "the door at {},{} is not on the edge", p.x, p.y),
+        }
+    }
+}
+
+/// Checks a prefab is playable. Parsing proves the text is well formed; this
+/// proves the room is not a trap.
+pub fn validate(p: &Prefab) -> Vec<Issue> {
+    let mut out = Vec::new();
+
+    for (_, pos) in &p.markers {
+        if p.tile(*pos) == Tile::Wall {
+            out.push(Issue::MarkerInWall(*pos));
+        }
+    }
+
+    if p.kind != Kind::Dungeon {
+        for d in p.doors() {
+            if d.x != 0 && d.y != 0 && d.x != p.w - 1 && d.y != p.h - 1 {
+                out.push(Issue::DoorNotOnEdge(d));
+            }
+        }
+    }
+
+    let wardens = p.markers_of(Marker::Warden).count();
+    if p.kind != Kind::Room && wardens != 1 {
+        out.push(Issue::WardenCount(wardens));
+    }
+
+    if p.kind == Kind::Dungeon {
+        let starts = p.markers_of(Marker::PlayerStart).count();
+        match starts {
+            0 => out.push(Issue::NoPlayerStart),
+            1 => {}
+            n => out.push(Issue::ManyPlayerStarts(n)),
+        }
+        if p.markers_of(Marker::Arena).next().is_none() {
+            out.push(Issue::NoArena);
+        }
+        if let (Some(start), Some(warden)) = (
+            p.markers_of(Marker::PlayerStart).next(),
+            p.markers_of(Marker::Warden).next(),
+        ) {
+            if !reachable(p, start, warden) {
+                out.push(Issue::WardenUnreachable);
+            }
+        }
+    }
+
+    out
+}
+
+fn reachable(p: &Prefab, from: Pos, to: Pos) -> bool {
+    let idx = |q: Pos| (q.y * p.w + q.x) as usize;
+    let mut seen = vec![false; (p.w * p.h) as usize];
+    let mut queue = vec![from];
+    seen[idx(from)] = true;
+    while let Some(q) = queue.pop() {
+        if q == to {
+            return true;
+        }
+        for n in q.neighbors() {
+            if n.x < 0 || n.y < 0 || n.x >= p.w || n.y >= p.h {
+                continue;
+            }
+            if p.tile(n) != Tile::Wall && !seen[idx(n)] {
+                seen[idx(n)] = true;
+                queue.push(n);
+            }
+        }
+    }
+    false
+}
+
+/// Bounding box of the arena markers, as (x, y, w, h).
+pub fn arena_box(p: &Prefab) -> Option<(i32, i32, i32, i32)> {
+    let mut it = p.markers_of(Marker::Arena);
+    let first = it.next()?;
+    let (mut x0, mut y0, mut x1, mut y1) = (first.x, first.y, first.x, first.y);
+    for q in it {
+        x0 = x0.min(q.x);
+        y0 = y0.min(q.y);
+        x1 = x1.max(q.x);
+        y1 = y1.max(q.y);
+    }
+    Some((x0, y0, x1 - x0 + 1, y1 - y0 + 1))
+}
+
+/// A stable 64-bit fingerprint of the map text.
+///
+/// A run on a shared dungeon is `(fingerprint, seed, actions)`. Without the
+/// fingerprint a leaderboard entry could be forged by widening a corridor after
+/// the fact; with it, the server replays against the exact map or rejects.
+/// FNV-1a: tiny, deterministic, and no dependency — it guards against
+/// accidental mismatch, not against a determined forger.
+pub fn fingerprint(src: &str) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in src.bytes() {
+        // Line endings must not change the identity of a map that round-trips
+        // through a text box or a Windows editor.
+        if b == b'\r' {
+            continue;
+        }
+        h ^= b as u64;
+        h = h.wrapping_mul(0x1000_0000_01b3);
+    }
+    h
 }

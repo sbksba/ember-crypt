@@ -20,12 +20,13 @@ pub mod level;
 pub mod prefab;
 pub mod rng;
 pub mod rules;
+pub mod share;
 pub mod state;
 
 pub use action::{Action, RuleError};
 pub use event::{Event, Phase};
 pub use geom::{Dims, Dir, Pos, Rect};
-pub use level::new_game;
+pub use level::{new_game, new_game_from};
 pub use prefab::Prefab;
 pub use rules::{apply, legal_actions, replay};
 pub use state::{Entity, EntityId, Kind, SpellId, State, Tile};

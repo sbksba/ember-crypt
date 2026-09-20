@@ -32,6 +32,57 @@ fn arena_prefab() -> Prefab {
     prefab::parse(ARENA_SRC).unwrap_or_else(|e| panic!("prefabs/chandelier.map: {e}"))
 }
 
+/// Builds a run from a hand-drawn dungeon instead of generating one.
+///
+/// The map is the author's; the seed still drives everything else — critical
+/// rolls, spawns, the warden's choices — so `(map, seed, actions)` replays a
+/// community run exactly the way `(seed, actions)` replays a generated one.
+pub fn new_game_from(seed: u64, plan: &Prefab) -> Result<State, Vec<prefab::Issue>> {
+    let issues = prefab::validate(plan);
+    if !issues.is_empty() {
+        return Err(issues);
+    }
+    let dims = Dims::new(plan.w, plan.h);
+    let (ax, ay, aw, ah) = prefab::arena_box(plan).expect("validated dungeons have an arena");
+
+    let mut state = State {
+        seed,
+        rng: Rng::from_seed(seed),
+        dims,
+        turn: 1,
+        phase: Phase::Player,
+        ap: MAX_AP,
+        ember: 2,
+        cooldowns: [0; 3],
+        tiles: plan.tiles.clone(),
+        visible: vec![false; dims.len()],
+        entities: Vec::new(),
+        next_id: PLAYER,
+        arena: Rect::new(ax, ay, aw, ah),
+        arena_entered: None,
+        victory: None,
+    };
+
+    let start = plan
+        .markers_of(Marker::PlayerStart)
+        .next()
+        .expect("validated dungeons have a start");
+    state.entities.push(Entity::new(PLAYER, Kind::Player, start));
+    state.next_id = PLAYER + 1;
+
+    for w in plan.markers_of(Marker::Warden) {
+        let p = free_near(&state, w);
+        push_entity(&mut state, Kind::Warden, p);
+    }
+    for w in plan.markers_of(Marker::Wretch) {
+        let p = free_near(&state, w);
+        push_entity(&mut state, Kind::Wretch, p);
+    }
+
+    state.visible = fov::compute(&state, start, SIGHT);
+    Ok(state)
+}
+
 pub fn new_game(seed: u64) -> State {
     let dims = Dims::new(MAP_W, MAP_H);
     let mut rng = Rng::from_seed(seed);

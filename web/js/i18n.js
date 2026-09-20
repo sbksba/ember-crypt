@@ -22,6 +22,10 @@ const DICT = {
     menuTagline: 'One room. Two minions. One warden.',
     menuLanguage: 'Language',
     menuPlay: 'Enter the crypt',
+    menuCustom: 'Play a community map',
+    menuLoadMap: 'Load this map',
+    mapLoaded: (name) => `Loaded "${name}".`,
+    mapRejected: (why) => `That map will not play: ${why}`,
     loading: 'Opening the crypt…',
 
     // HUD
@@ -71,6 +75,10 @@ const DICT = {
     menuTagline: 'Une salle. Deux sbires. Un gardien.',
     menuLanguage: 'Langue',
     menuPlay: 'Entrer dans la crypte',
+    menuCustom: 'Jouer une carte de la communauté',
+    menuLoadMap: 'Charger cette carte',
+    mapLoaded: (name) => `« ${name} » chargée.`,
+    mapRejected: (why) => `Cette carte ne peut pas être jouée : ${why}`,
     loading: 'Ouverture de la crypte…',
 
     hudVitality: 'Vitalité',

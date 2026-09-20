@@ -15,6 +15,7 @@ IMAGE_WEB := ember-crypt
 PORT        ?= 8080
 EDITOR_PORT ?= 8081
 SEED        ?= 42
+MAP         ?= ocd-core/prefabs/example-dungeon.map
 N           ?= 500
 
 PODMAN := $(shell command -v podman 2>/dev/null)
@@ -45,7 +46,7 @@ else
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help test bench wasm serve serve-local lan map survey prefabs editor image dev-image fmt clippy check clean clean-volumes
+.PHONY: help test bench wasm serve serve-local lan map survey prefabs editor validate play-map share image dev-image fmt clippy check clean clean-volumes
 
 help:
 	@echo "The Ember Crypt"
@@ -61,6 +62,9 @@ help:
 	@echo "  make survey [N=500]  scan seeds for unreachable or stunted dungeons"
 	@echo "  make prefabs         validate every file in ocd-core/prefabs"
 	@echo "  make editor          serve the prefab editor on :$(EDITOR_PORT)"
+	@echo "  make validate MAP=   parse and check a community map"
+	@echo "  make play-map MAP=   watch a bot play one"
+	@echo "  make share MAP=      print a share link for one"
 	@echo ""
 	@echo "  make image           build the delivery image only"
 	@echo "  make fmt clippy      format and lint"
@@ -115,6 +119,15 @@ prefabs: $(TOOLCHAIN)
 editor:
 	@echo "-> http://localhost:$(EDITOR_PORT)/editor.html (Ctrl-C to stop)"
 	@cd tools && python3 -m http.server $(EDITOR_PORT)
+
+validate: $(TOOLCHAIN)
+	$(RUN) cargo run --release -p ocd-cli -- --validate $(MAP)
+
+play-map: $(TOOLCHAIN)
+	$(RUN) cargo run --release -p ocd-cli -- --play-map $(MAP) --seed $(SEED)
+
+share: $(TOOLCHAIN)
+	$(RUN) cargo run --release -p ocd-cli -- --share $(MAP)
 
 image: wasm
 	$(PODMAN) build -f Containerfile -t $(IMAGE_WEB) .

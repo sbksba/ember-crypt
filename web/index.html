@@ -74,6 +74,12 @@
       <p class="card__legend" data-i18n="menuLanguage"></p>
       <div class="langs" id="langs" role="group"></div>
       <button id="play" class="btn btn--primary" type="button" data-i18n="menuPlay"></button>
+      <details class="import">
+        <summary data-i18n="menuCustom"></summary>
+        <textarea id="map-text" spellcheck="false" placeholder="name: ...&#10;kind: dungeon&#10;---&#10;####"></textarea>
+        <button id="map-load" class="btn btn--ghost" type="button" data-i18n="menuLoadMap"></button>
+        <p id="map-msg" aria-live="polite"></p>
+      </details>
     </div>
   </div>
 
