@@ -1,0 +1,1310 @@
+sbksba@fedora:~/Work/PROJECTS/Dungeon/ember-crypt (main) $ make lan
+-> building the dev image (once)
+STEP 1/7: FROM docker.io/library/rust:1-slim-bookworm
+Trying to pull docker.io/library/rust:1-slim-bookworm...
+Getting image source signatures
+Copying blob 774043ccc8cc done   | 
+Copying blob 0a8f0f20aa55 done   | 
+Copying config b5c4ab4e96 done   | 
+Writing manifest to image destination
+STEP 2/7: RUN apt-get update && apt-get install -y --no-install-recommends       pkg-config libssl-dev ca-certificates curl lld     && rm -rf /var/lib/apt/lists/*
+Get:1 http://deb.debian.org/debian bookworm InRelease [151 kB]
+Get:2 http://deb.debian.org/debian bookworm-updates InRelease [55.4 kB]
+Get:3 http://deb.debian.org/debian-security bookworm-security InRelease [34.8 kB]
+Get:4 http://deb.debian.org/debian bookworm/main amd64 Packages [8790 kB]
+Get:5 http://deb.debian.org/debian bookworm-updates/main amd64 Packages [6924 B]
+Get:6 http://deb.debian.org/debian-security bookworm-security/main amd64 Packages [340 kB]
+Fetched 9379 kB in 3s (2754 kB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+ca-certificates is already the newest version (20250419~deb12u1).
+The following additional packages will be installed:
+  libbrotli1 libbsd0 libcurl4 libedit2 libicu72 libldap-2.5-0 libllvm14
+  libnghttp2-14 libpkgconf3 libpsl5 librtmp1 libsasl2-2 libsasl2-modules-db
+  libssh2-1 libxml2 libz3-4 lld-14 pkgconf pkgconf-bin
+Suggested packages:
+  libssl-doc
+Recommended packages:
+  libldap-common publicsuffix libsasl2-modules
+The following NEW packages will be installed:
+  curl libbrotli1 libbsd0 libcurl4 libedit2 libicu72 libldap-2.5-0 libllvm14
+  libnghttp2-14 libpkgconf3 libpsl5 librtmp1 libsasl2-2 libsasl2-modules-db
+  libssh2-1 libssl-dev libxml2 libz3-4 lld lld-14 pkg-config pkgconf
+  pkgconf-bin
+0 upgraded, 23 newly installed, 0 to remove and 0 not upgraded.
+Need to get 44.7 MB of archives.
+After this operation, 194 MB of additional disk space will be used.
+Get:1 http://deb.debian.org/debian bookworm/main amd64 libbrotli1 amd64 1.0.9-2+b6 [275 kB]
+Get:2 http://deb.debian.org/debian bookworm/main amd64 libsasl2-modules-db amd64 2.1.28+dfsg-10 [20.3 kB]
+Get:3 http://deb.debian.org/debian bookworm/main amd64 libsasl2-2 amd64 2.1.28+dfsg-10 [59.7 kB]
+Get:4 http://deb.debian.org/debian bookworm/main amd64 libldap-2.5-0 amd64 2.5.13+dfsg-5 [183 kB]
+Get:5 http://deb.debian.org/debian bookworm/main amd64 libnghttp2-14 amd64 1.52.0-1+deb12u3 [72.4 kB]
+Get:6 http://deb.debian.org/debian bookworm/main amd64 libpsl5 amd64 0.21.2-1 [58.7 kB]
+Get:7 http://deb.debian.org/debian bookworm/main amd64 librtmp1 amd64 2.4+20151223.gitfa8646d.1-2+b2 [60.8 kB]
+Get:8 http://deb.debian.org/debian-security bookworm-security/main amd64 libssh2-1 amd64 1.10.0-3+deb12u1 [176 kB]
+Get:9 http://deb.debian.org/debian bookworm/main amd64 libcurl4 amd64 7.88.1-10+deb12u15 [392 kB]
+Get:10 http://deb.debian.org/debian bookworm/main amd64 curl amd64 7.88.1-10+deb12u15 [316 kB]
+Get:11 http://deb.debian.org/debian bookworm/main amd64 libbsd0 amd64 0.11.7-2 [117 kB]
+Get:12 http://deb.debian.org/debian bookworm/main amd64 libedit2 amd64 3.1-20221030-2 [93.0 kB]
+Get:13 http://deb.debian.org/debian bookworm/main amd64 libicu72 amd64 72.1-3+deb12u1 [9376 kB]
+Get:14 http://deb.debian.org/debian bookworm/main amd64 libxml2 amd64 2.9.14+dfsg-1.3~deb12u6 [689 kB]
+Get:15 http://deb.debian.org/debian bookworm/main amd64 libz3-4 amd64 4.8.12-3.1 [7216 kB]
+Get:16 http://deb.debian.org/debian bookworm/main amd64 libllvm14 amd64 1:14.0.6-12 [21.8 MB]
+Get:17 http://deb.debian.org/debian bookworm/main amd64 libpkgconf3 amd64 1.8.1-1 [36.1 kB]
+Get:18 http://deb.debian.org/debian bookworm/main amd64 libssl-dev amd64 3.0.20-1~deb12u2 [2443 kB]
+Get:19 http://deb.debian.org/debian bookworm/main amd64 lld-14 amd64 1:14.0.6-12 [1192 kB]
+Get:20 http://deb.debian.org/debian bookworm/main amd64 lld amd64 1:14.0-55.7~deb12u1 [4804 B]
+Get:21 http://deb.debian.org/debian bookworm/main amd64 pkgconf-bin amd64 1.8.1-1 [29.5 kB]
+Get:22 http://deb.debian.org/debian bookworm/main amd64 pkgconf amd64 1.8.1-1 [25.9 kB]
+Get:23 http://deb.debian.org/debian bookworm/main amd64 pkg-config amd64 1.8.1-1 [13.7 kB]
+debconf: delaying package configuration, since apt-utils is not installed
+Fetched 44.7 MB in 10s (4702 kB/s)
+Selecting previously unselected package libbrotli1:amd64.
+(Reading database ... 9044 files and directories currently installed.)
+Preparing to unpack .../00-libbrotli1_1.0.9-2+b6_amd64.deb ...
+Unpacking libbrotli1:amd64 (1.0.9-2+b6) ...
+Selecting previously unselected package libsasl2-modules-db:amd64.
+Preparing to unpack .../01-libsasl2-modules-db_2.1.28+dfsg-10_amd64.deb ...
+Unpacking libsasl2-modules-db:amd64 (2.1.28+dfsg-10) ...
+Selecting previously unselected package libsasl2-2:amd64.
+Preparing to unpack .../02-libsasl2-2_2.1.28+dfsg-10_amd64.deb ...
+Unpacking libsasl2-2:amd64 (2.1.28+dfsg-10) ...
+Selecting previously unselected package libldap-2.5-0:amd64.
+Preparing to unpack .../03-libldap-2.5-0_2.5.13+dfsg-5_amd64.deb ...
+Unpacking libldap-2.5-0:amd64 (2.5.13+dfsg-5) ...
+Selecting previously unselected package libnghttp2-14:amd64.
+Preparing to unpack .../04-libnghttp2-14_1.52.0-1+deb12u3_amd64.deb ...
+Unpacking libnghttp2-14:amd64 (1.52.0-1+deb12u3) ...
+Selecting previously unselected package libpsl5:amd64.
+Preparing to unpack .../05-libpsl5_0.21.2-1_amd64.deb ...
+Unpacking libpsl5:amd64 (0.21.2-1) ...
+Selecting previously unselected package librtmp1:amd64.
+Preparing to unpack .../06-librtmp1_2.4+20151223.gitfa8646d.1-2+b2_amd64.deb ...
+Unpacking librtmp1:amd64 (2.4+20151223.gitfa8646d.1-2+b2) ...
+Selecting previously unselected package libssh2-1:amd64.
+Preparing to unpack .../07-libssh2-1_1.10.0-3+deb12u1_amd64.deb ...
+Unpacking libssh2-1:amd64 (1.10.0-3+deb12u1) ...
+Selecting previously unselected package libcurl4:amd64.
+Preparing to unpack .../08-libcurl4_7.88.1-10+deb12u15_amd64.deb ...
+Unpacking libcurl4:amd64 (7.88.1-10+deb12u15) ...
+Selecting previously unselected package curl.
+Preparing to unpack .../09-curl_7.88.1-10+deb12u15_amd64.deb ...
+Unpacking curl (7.88.1-10+deb12u15) ...
+Selecting previously unselected package libbsd0:amd64.
+Preparing to unpack .../10-libbsd0_0.11.7-2_amd64.deb ...
+Unpacking libbsd0:amd64 (0.11.7-2) ...
+Selecting previously unselected package libedit2:amd64.
+Preparing to unpack .../11-libedit2_3.1-20221030-2_amd64.deb ...
+Unpacking libedit2:amd64 (3.1-20221030-2) ...
+Selecting previously unselected package libicu72:amd64.
+Preparing to unpack .../12-libicu72_72.1-3+deb12u1_amd64.deb ...
+Unpacking libicu72:amd64 (72.1-3+deb12u1) ...
+Selecting previously unselected package libxml2:amd64.
+Preparing to unpack .../13-libxml2_2.9.14+dfsg-1.3~deb12u6_amd64.deb ...
+Unpacking libxml2:amd64 (2.9.14+dfsg-1.3~deb12u6) ...
+Selecting previously unselected package libz3-4:amd64.
+Preparing to unpack .../14-libz3-4_4.8.12-3.1_amd64.deb ...
+Unpacking libz3-4:amd64 (4.8.12-3.1) ...
+Selecting previously unselected package libllvm14:amd64.
+Preparing to unpack .../15-libllvm14_1%3a14.0.6-12_amd64.deb ...
+Unpacking libllvm14:amd64 (1:14.0.6-12) ...
+Selecting previously unselected package libpkgconf3:amd64.
+Preparing to unpack .../16-libpkgconf3_1.8.1-1_amd64.deb ...
+Unpacking libpkgconf3:amd64 (1.8.1-1) ...
+Selecting previously unselected package libssl-dev:amd64.
+Preparing to unpack .../17-libssl-dev_3.0.20-1~deb12u2_amd64.deb ...
+Unpacking libssl-dev:amd64 (3.0.20-1~deb12u2) ...
+Selecting previously unselected package lld-14.
+Preparing to unpack .../18-lld-14_1%3a14.0.6-12_amd64.deb ...
+Unpacking lld-14 (1:14.0.6-12) ...
+Selecting previously unselected package lld:amd64.
+Preparing to unpack .../19-lld_1%3a14.0-55.7~deb12u1_amd64.deb ...
+Unpacking lld:amd64 (1:14.0-55.7~deb12u1) ...
+Selecting previously unselected package pkgconf-bin.
+Preparing to unpack .../20-pkgconf-bin_1.8.1-1_amd64.deb ...
+Unpacking pkgconf-bin (1.8.1-1) ...
+Selecting previously unselected package pkgconf:amd64.
+Preparing to unpack .../21-pkgconf_1.8.1-1_amd64.deb ...
+Unpacking pkgconf:amd64 (1.8.1-1) ...
+Selecting previously unselected package pkg-config:amd64.
+Preparing to unpack .../22-pkg-config_1.8.1-1_amd64.deb ...
+Unpacking pkg-config:amd64 (1.8.1-1) ...
+Setting up libpsl5:amd64 (0.21.2-1) ...
+Setting up libicu72:amd64 (72.1-3+deb12u1) ...
+Setting up libbrotli1:amd64 (1.0.9-2+b6) ...
+Setting up libnghttp2-14:amd64 (1.52.0-1+deb12u3) ...
+Setting up libsasl2-modules-db:amd64 (2.1.28+dfsg-10) ...
+Setting up libz3-4:amd64 (4.8.12-3.1) ...
+Setting up libpkgconf3:amd64 (1.8.1-1) ...
+Setting up librtmp1:amd64 (2.4+20151223.gitfa8646d.1-2+b2) ...
+Setting up libssl-dev:amd64 (3.0.20-1~deb12u2) ...
+Setting up pkgconf-bin (1.8.1-1) ...
+Setting up libsasl2-2:amd64 (2.1.28+dfsg-10) ...
+Setting up libssh2-1:amd64 (1.10.0-3+deb12u1) ...
+Setting up libbsd0:amd64 (0.11.7-2) ...
+Setting up libxml2:amd64 (2.9.14+dfsg-1.3~deb12u6) ...
+Setting up libedit2:amd64 (3.1-20221030-2) ...
+Setting up libldap-2.5-0:amd64 (2.5.13+dfsg-5) ...
+Setting up pkgconf:amd64 (1.8.1-1) ...
+Setting up pkg-config:amd64 (1.8.1-1) ...
+Setting up libllvm14:amd64 (1:14.0.6-12) ...
+Setting up libcurl4:amd64 (7.88.1-10+deb12u15) ...
+Setting up curl (7.88.1-10+deb12u15) ...
+Setting up lld-14 (1:14.0.6-12) ...
+Setting up lld:amd64 (1:14.0-55.7~deb12u1) ...
+Processing triggers for libc-bin (2.36-9+deb12u14) ...
+--> 14c107d1da58
+STEP 3/7: RUN rustup target add wasm32-unknown-unknown     && rustup component add clippy rustfmt
+info: downloading component rust-std
+info: downloading 2 components
+--> 1a073a64541c
+STEP 4/7: RUN cargo install wasm-pack --locked
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded wasm-pack v0.15.0
+  Installing wasm-pack v0.15.0
+    Updating crates.io index
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded addr2line v0.25.1
+  Downloaded anstream v1.0.0
+  Downloaded anstyle-parse v1.0.0
+  Downloaded anstyle-query v1.1.5
+  Downloaded adler2 v2.0.1
+  Downloaded anstyle v1.0.14
+  Downloaded aes v0.8.4
+  Downloaded cfg-if v1.0.4
+  Downloaded clap_lex v1.1.0
+  Downloaded generic-array v0.14.7
+  Downloaded heck v0.5.0
+  Downloaded percent-encoding v2.3.2
+  Downloaded backtrace v0.3.76
+  Downloaded block-buffer v0.10.4
+  Downloaded cargo-platform v0.3.3
+  Downloaded crc v3.4.0
+  Downloaded dirs-next v2.0.0
+  Downloaded dirs-sys-next v0.1.2
+  Downloaded env_filter v1.0.1
+  Downloaded crypto-common v0.1.7
+  Downloaded cpufeatures v0.2.17
+  Downloaded form_urlencoded v1.2.2
+  Downloaded errno v0.3.14
+  Downloaded equivalent v1.0.2
+  Downloaded hex v0.4.3
+  Downloaded pbkdf2 v0.12.2
+  Downloaded path-clean v1.0.1
+  Downloaded cargo_metadata v0.23.1
+  Downloaded constant_time_eq v0.3.1
+  Downloaded zerofrom v0.1.8
+  Downloaded pkg-config v0.3.33
+  Downloaded idna_adapter v1.2.2
+  Downloaded num-conv v0.2.1
+  Downloaded is_executable v0.1.2
+  Downloaded zerofrom-derive v0.1.7
+  Downloaded is_terminal_polyfill v1.70.2
+  Downloaded inout v0.1.4
+  Downloaded yoke-derive v0.8.2
+  Downloaded same-file v1.0.6
+  Downloaded crc-catalog v2.5.0
+  Downloaded autocfg v1.5.0
+  Downloaded colorchoice v1.0.5
+  Downloaded xattr v1.6.1
+  Downloaded dialoguer v0.12.0
+  Downloaded deranged v0.5.8
+  Downloaded displaydoc v0.2.5
+  Downloaded cipher v0.4.4
+  Downloaded filetime v0.2.29
+  Downloaded fs4 v0.6.6
+  Downloaded glob v0.3.3
+  Downloaded sha1 v0.10.6
+  Downloaded strsim v0.11.1
+  Downloaded shell-words v1.1.1
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded socks v0.3.4
+  Downloaded subtle v2.6.1
+  Downloaded potential_utf v0.1.5
+  Downloaded powerfmt v0.2.0
+  Downloaded serde_ignored v0.1.14
+  Downloaded byteorder v1.5.0
+  Downloaded fastrand v2.4.1
+  Downloaded lzma-rs v0.3.0
+  Downloaded scopeguard v1.2.0
+  Downloaded find-msvc-tools v0.1.9
+  Downloaded binary-install v0.4.1
+  Downloaded siphasher v0.3.11
+  Downloaded utf8parse v0.2.2
+  Downloaded env_logger v0.11.10
+  Downloaded itoa v1.0.18
+  Downloaded xz2 v0.1.7
+  Downloaded zeroize v1.8.2
+  Downloaded zeroize_derive v1.4.3
+  Downloaded zmij v1.0.21
+  Downloaded jobserver v0.1.34
+  Downloaded human-panic v2.0.8
+  Downloaded lock_api v0.4.14
+  Downloaded zerovec-derive v0.11.3
+  Downloaded serde_spanned v1.1.1
+  Downloaded version_check v0.9.5
+  Downloaded siphasher v1.0.3
+  Downloaded utf8_iter v1.0.4
+  Downloaded webpki-roots v0.26.11
+  Downloaded time-core v0.1.8
+  Downloaded clap_derive v4.6.1
+  Downloaded walkdir v2.5.0
+  Downloaded console v0.16.3
+  Downloaded deflate64 v0.1.12
+  Downloaded digest v0.10.7
+  Downloaded iana-time-zone v0.1.65
+  Downloaded shlex v1.3.0
+  Downloaded thiserror v2.0.18
+  Downloaded hmac v0.12.1
+  Downloaded rustc-demangle v0.1.27
+  Downloaded zstd-safe v7.2.4
+  Downloaded toml_writer v1.1.1+spec-1.1.0
+  Downloaded toml_datetime v0.7.5+spec-1.1.0
+  Downloaded bzip2 v0.5.2
+  Downloaded quote v1.0.45
+  Downloaded anyhow v1.0.102
+  Downloaded untrusted v0.9.0
+  Downloaded simd-adler32 v0.3.9
+  Downloaded tinystr v0.8.3
+  Downloaded getrandom v0.2.17
+  Downloaded toml_datetime v1.1.1+spec-1.1.0
+  Downloaded thiserror-impl v2.0.18
+  Downloaded yoke v0.8.2
+  Downloaded once_cell v1.21.4
+  Downloaded parking_lot_core v0.9.12
+  Downloaded bitflags v2.11.1
+  Downloaded camino v1.2.2
+  Downloaded which v8.0.2
+  Downloaded clap v4.6.1
+  Downloaded crc32fast v1.5.0
+  Downloaded rustls-pki-types v1.14.1
+  Downloaded zstd v0.13.3
+  Downloaded getrandom v0.3.4
+  Downloaded litemap v0.8.2
+  Downloaded smallvec v1.15.1
+  Downloaded getrandom v0.4.2
+  Downloaded synstructure v0.13.2
+  Downloaded toml_parser v1.1.2+spec-1.1.0
+  Downloaded writeable v0.6.3
+  Downloaded semver v1.0.28
+  Downloaded parking_lot v0.12.5
+  Downloaded log v0.4.29
+  Downloaded proc-macro2 v1.0.106
+  Downloaded icu_provider v2.2.0
+  Downloaded num-traits v0.2.19
+  Downloaded icu_properties v2.2.0
+  Downloaded tempfile v3.27.0
+  Downloaded icu_locale_core v2.2.0
+  Downloaded serde_derive v1.0.228
+  Downloaded unicode-ident v1.0.24
+  Downloaded zopfli v0.8.3
+  Downloaded toml v1.1.2+spec-1.1.0
+  Downloaded toml v0.9.12+spec-1.1.0
+  Downloaded uuid v1.23.1
+  Downloaded miniz_oxide v0.8.9
+  Downloaded base64 v0.22.1
+  Downloaded flate2 v1.1.9
+  Downloaded tar v0.4.45
+  Downloaded zerotrie v0.2.4
+  Downloaded icu_collections v2.2.0
+  Downloaded icu_normalizer v2.2.0
+  Downloaded icu_normalizer_data v2.2.0
+  Downloaded memchr v2.8.0
+  Downloaded bumpalo v3.20.2
+  Downloaded cc v1.2.62
+  Downloaded indexmap v2.14.0
+  Downloaded serde_core v1.0.228
+  Downloaded serde v1.0.228
+  Downloaded typenum v1.20.0
+  Downloaded rustls-webpki v0.103.13
+  Downloaded url v2.5.8
+  Downloaded zip v2.4.2
+  Downloaded zerovec v0.11.6
+  Downloaded ureq v2.12.1
+  Downloaded idna v1.1.0
+  Downloaded winnow v1.0.2
+  Downloaded hashbrown v0.17.1
+  Downloaded clap_builder v4.6.0
+  Downloaded icu_properties_data v2.2.0
+  Downloaded serde_json v1.0.149
+  Downloaded winnow v0.7.15
+  Downloaded webpki-roots v1.0.7
+  Downloaded sysinfo v0.38.4
+  Downloaded time v0.3.47
+  Downloaded chrono v0.4.44
+  Downloaded unicode-width v0.2.2
+  Downloaded gimli v0.32.3
+  Downloaded syn v2.0.117
+  Downloaded object v0.37.3
+  Downloaded rustix v0.38.44
+  Downloaded rustls v0.23.40
+  Downloaded zstd-sys v2.0.16+zstd.1.5.7
+  Downloaded rustix v1.1.4
+  Downloaded bzip2-sys v0.1.13+1.0.8
+  Downloaded ring v0.17.14
+  Downloaded lzma-sys v0.1.20
+  Downloaded libc v0.2.186
+  Downloaded linux-raw-sys v0.4.15
+  Downloaded linux-raw-sys v0.12.1
+   Compiling libc v0.2.186
+   Compiling proc-macro2 v1.0.106
+   Compiling quote v1.0.45
+   Compiling unicode-ident v1.0.24
+   Compiling cfg-if v1.0.4
+   Compiling find-msvc-tools v0.1.9
+   Compiling shlex v1.3.0
+   Compiling serde_core v1.0.228
+   Compiling pkg-config v0.3.33
+   Compiling syn v2.0.117
+   Compiling jobserver v0.1.34
+   Compiling stable_deref_trait v1.2.1
+   Compiling version_check v0.9.5
+   Compiling cc v1.2.62
+   Compiling generic-array v0.14.7
+   Compiling typenum v1.20.0
+   Compiling writeable v0.6.3
+   Compiling litemap v0.8.2
+   Compiling memchr v2.8.0
+   Compiling crypto-common v0.1.7
+   Compiling bitflags v2.11.1
+   Compiling subtle v2.6.1
+   Compiling smallvec v1.15.1
+   Compiling simd-adler32 v0.3.9
+   Compiling icu_normalizer_data v2.2.0
+   Compiling icu_properties_data v2.2.0
+   Compiling utf8_iter v1.0.4
+   Compiling zstd-sys v2.0.16+zstd.1.5.7
+   Compiling ring v0.17.14
+   Compiling rustix v1.1.4
+   Compiling synstructure v0.13.2
+   Compiling adler2 v2.0.1
+   Compiling log v0.4.29
+   Compiling crc32fast v1.5.0
+   Compiling miniz_oxide v0.8.9
+   Compiling zerofrom-derive v0.1.7
+   Compiling yoke-derive v0.8.2
+   Compiling zerofrom v0.1.8
+   Compiling zerovec-derive v0.11.3
+   Compiling yoke v0.8.2
+   Compiling displaydoc v0.2.5
+   Compiling zeroize_derive v1.4.3
+   Compiling zerovec v0.11.6
+   Compiling zeroize v1.8.2
+   Compiling zerotrie v0.2.4
+   Compiling tinystr v0.8.3
+   Compiling icu_locale_core v2.2.0
+   Compiling potential_utf v0.1.5
+   Compiling icu_collections v2.2.0
+   Compiling icu_provider v2.2.0
+   Compiling rustls-pki-types v1.14.1
+   Compiling block-buffer v0.10.4
+   Compiling getrandom v0.4.2
+   Compiling zmij v1.0.21
+   Compiling serde v1.0.228
+   Compiling linux-raw-sys v0.12.1
+   Compiling digest v0.10.7
+   Compiling icu_properties v2.2.0
+   Compiling icu_normalizer v2.2.0
+   Compiling serde_derive v1.0.228
+   Compiling lzma-sys v0.1.20
+   Compiling bzip2-sys v0.1.13+1.0.8
+   Compiling getrandom v0.2.17
+   Compiling thiserror v2.0.18
+   Compiling serde_json v1.0.149
+   Compiling utf8parse v0.2.2
+   Compiling untrusted v0.9.0
+   Compiling once_cell v1.21.4
+   Compiling zstd-safe v7.2.4
+   Compiling byteorder v1.5.0
+   Compiling anstyle-parse v1.0.0
+   Compiling idna_adapter v1.2.2
+   Compiling thiserror-impl v2.0.18
+   Compiling inout v0.1.4
+   Compiling autocfg v1.5.0
+   Compiling anstyle-query v1.1.5
+   Compiling crc-catalog v2.5.0
+   Compiling powerfmt v0.2.0
+   Compiling percent-encoding v2.3.2
+   Compiling itoa v1.0.18
+   Compiling cpufeatures v0.2.17
+   Compiling colorchoice v1.0.5
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling rustls v0.23.40
+   Compiling object v0.37.3
+   Compiling rustix v0.38.44
+   Compiling getrandom v0.3.4
+   Compiling anstyle v1.0.14
+   Compiling anstream v1.0.0
+   Compiling form_urlencoded v1.2.2
+   Compiling num-traits v0.2.19
+   Compiling deranged v0.5.8
+   Compiling crc v3.4.0
+   Compiling cipher v0.4.4
+   Compiling idna v1.1.0
+   Compiling rustls-webpki v0.103.13
+   Compiling flate2 v1.1.9
+   Compiling hmac v0.12.1
+   Compiling webpki-roots v1.0.7
+   Compiling serde_spanned v1.1.1
+   Compiling bumpalo v3.20.2
+   Compiling time-core v0.1.8
+   Compiling toml_writer v1.1.1+spec-1.1.0
+   Compiling gimli v0.32.3
+   Compiling equivalent v1.0.2
+   Compiling anyhow v1.0.102
+   Compiling num-conv v0.2.1
+   Compiling zip v2.4.2
+   Compiling linux-raw-sys v0.4.15
+   Compiling parking_lot_core v0.9.12
+   Compiling camino v1.2.2
+   Compiling hashbrown v0.17.1
+   Compiling indexmap v2.14.0
+   Compiling xz2 v0.1.7
+   Compiling addr2line v0.25.1
+   Compiling time v0.3.47
+   Compiling zopfli v0.8.3
+   Compiling webpki-roots v0.26.11
+   Compiling pbkdf2 v0.12.2
+   Compiling url v2.5.8
+   Compiling bzip2 v0.5.2
+   Compiling aes v0.8.4
+   Compiling lzma-rs v0.3.0
+   Compiling sha1 v0.10.6
+   Compiling socks v0.3.4
+   Compiling xattr v1.6.1
+   Compiling toml_datetime v1.1.1+spec-1.1.0
+   Compiling dirs-sys-next v0.1.2
+   Compiling filetime v0.2.29
+   Compiling fastrand v2.4.1
+   Compiling base64 v0.22.1
+   Compiling unicode-width v0.2.2
+   Compiling clap_lex v1.1.0
+   Compiling constant_time_eq v0.3.1
+   Compiling scopeguard v1.2.0
+   Compiling heck v0.5.0
+   Compiling winnow v1.0.2
+   Compiling rustc-demangle v0.1.27
+   Compiling deflate64 v0.1.12
+   Compiling strsim v0.11.1
+   Compiling toml_parser v1.1.2+spec-1.1.0
+   Compiling clap_builder v4.6.0
+   Compiling backtrace v0.3.76
+   Compiling zstd v0.13.3
+   Compiling clap_derive v4.6.1
+   Compiling lock_api v0.4.14
+   Compiling console v0.16.3
+   Compiling ureq v2.12.1
+   Compiling tempfile v3.27.0
+   Compiling tar v0.4.45
+   Compiling dirs-next v2.0.0
+   Compiling toml v1.1.2+spec-1.1.0
+   Compiling fs4 v0.6.6
+   Compiling uuid v1.23.1
+   Compiling env_filter v1.0.1
+   Compiling sysinfo v0.38.4
+   Compiling cargo-platform v0.3.3
+   Compiling semver v1.0.28
+   Compiling toml_datetime v0.7.5+spec-1.1.0
+   Compiling iana-time-zone v0.1.65
+   Compiling winnow v0.7.15
+   Compiling siphasher v0.3.11
+   Compiling hex v0.4.3
+   Compiling is_executable v0.1.2
+   Compiling same-file v1.0.6
+   Compiling shell-words v1.1.1
+   Compiling binary-install v0.4.1
+   Compiling dialoguer v0.12.0
+   Compiling toml v0.9.12+spec-1.1.0
+   Compiling walkdir v2.5.0
+   Compiling chrono v0.4.44
+   Compiling cargo_metadata v0.23.1
+   Compiling human-panic v2.0.8
+   Compiling env_logger v0.11.10
+   Compiling parking_lot v0.12.5
+   Compiling clap v4.6.1
+   Compiling serde_ignored v0.1.14
+   Compiling which v8.0.2
+   Compiling path-clean v1.0.1
+   Compiling glob v0.3.3
+   Compiling siphasher v1.0.3
+   Compiling wasm-pack v0.15.0
+    Finished `release` profile [optimized] target(s) in 3m 05s
+  Installing /usr/local/cargo/bin/wasm-pack
+   Installed package `wasm-pack v0.15.0` (executable `wasm-pack`)
+--> 754bad984a92
+STEP 5/7: ENV CARGO_HOME=/usr/local/cargo     CARGO_TARGET_DIR=/src/target
+--> 0bf20c402560
+STEP 6/7: WORKDIR /src
+--> 889cc0c94f5b
+STEP 7/7: CMD ["bash"]
+COMMIT ember-crypt-dev
+--> d2b95db79776
+Successfully tagged localhost/ember-crypt-dev:latest
+d2b95db79776d65214022713a2b91ba70f09e54802ecf1c4e3a29f2a00bb14ce
+/usr/bin/podman run --rm -i -t -v "/home/sbksba/Work/PROJECTS/Dungeon/ember-crypt:/src:Z" -v ember-cargo-registry:/usr/local/cargo/registry -v ember-cargo-target:/src/target -v ember-tool-cache:/root/.cache -w /src ember-crypt-dev wasm-pack build ocd-wasm --target web --out-dir ../web/pkg --release
+[INFO]: Checking for the Wasm target...
+[INFO]: Compiling to Wasm...
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.26
+   Compiling quote v1.0.47
+   Compiling wasm-bindgen-shared v0.2.128
+   Compiling rustversion v1.0.23
+   Compiling bumpalo v3.20.3
+   Compiling serde_core v1.0.229
+   Compiling serde v1.0.229
+   Compiling wasm-bindgen v0.2.128
+   Compiling syn v3.0.6
+   Compiling pin-project-lite v0.2.17
+   Compiling slab v0.4.12
+   Compiling futures-core v0.3.34
+   Compiling cfg-if v1.0.5
+   Compiling once_cell v1.21.4
+   Compiling futures-task v0.3.34
+   Compiling futures-util v0.3.34
+   Compiling wasm-bindgen-macro-support v0.2.128
+   Compiling serde_derive v1.0.229
+   Compiling wasm-bindgen-macro v0.2.128
+   Compiling ocd-core v0.1.0 (/src/ocd-core)
+   Compiling js-sys v0.3.105
+   Compiling serde-wasm-bindgen v0.6.5
+   Compiling ocd-wasm v0.1.0 (/src/ocd-wasm)
+    Finished `release` profile [optimized] target(s) in 32.97s
+[INFO]: Installing wasm-bindgen...
+[INFO]: Optimizing wasm binaries with `wasm-opt`...
+[INFO]: Optional field missing from Cargo.toml: 'repository'. This is not necessary, but recommended
+[INFO]: License key is set in Cargo.toml but no LICENSE file(s) were found; Please add the LICENSE file(s) to your project directory
+[INFO]: :-) Done in 56.27s
+[INFO]: :-) Your wasm pkg is ready to publish at web/pkg.
+   web/pkg ready: 168K
+/usr/bin/podman build -f Containerfile -t ember-crypt .
+[1/2] STEP 1/15: FROM docker.io/library/rust:1-slim-bookworm AS build
+[1/2] STEP 2/15: RUN apt-get update && apt-get install -y --no-install-recommends       pkg-config libssl-dev ca-certificates curl     && rm -rf /var/lib/apt/lists/*
+Get:1 http://deb.debian.org/debian bookworm InRelease [151 kB]
+Get:2 http://deb.debian.org/debian bookworm-updates InRelease [55.4 kB]
+Get:3 http://deb.debian.org/debian-security bookworm-security InRelease [34.8 kB]
+Get:4 http://deb.debian.org/debian bookworm/main amd64 Packages [8790 kB]
+Get:5 http://deb.debian.org/debian bookworm-updates/main amd64 Packages [6924 B]
+Get:6 http://deb.debian.org/debian-security bookworm-security/main amd64 Packages [340 kB]
+Fetched 9379 kB in 4s (2165 kB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+ca-certificates is already the newest version (20250419~deb12u1).
+The following additional packages will be installed:
+  libbrotli1 libcurl4 libldap-2.5-0 libnghttp2-14 libpkgconf3 libpsl5 librtmp1
+  libsasl2-2 libsasl2-modules-db libssh2-1 pkgconf pkgconf-bin
+Suggested packages:
+  libssl-doc
+Recommended packages:
+  libldap-common publicsuffix libsasl2-modules
+The following NEW packages will be installed:
+  curl libbrotli1 libcurl4 libldap-2.5-0 libnghttp2-14 libpkgconf3 libpsl5
+  librtmp1 libsasl2-2 libsasl2-modules-db libssh2-1 libssl-dev pkg-config
+  pkgconf pkgconf-bin
+0 upgraded, 15 newly installed, 0 to remove and 0 not upgraded.
+Need to get 4163 kB of archives.
+After this operation, 16.6 MB of additional disk space will be used.
+Get:1 http://deb.debian.org/debian bookworm/main amd64 libbrotli1 amd64 1.0.9-2+b6 [275 kB]
+Get:2 http://deb.debian.org/debian bookworm/main amd64 libsasl2-modules-db amd64 2.1.28+dfsg-10 [20.3 kB]
+Get:3 http://deb.debian.org/debian bookworm/main amd64 libsasl2-2 amd64 2.1.28+dfsg-10 [59.7 kB]
+Get:4 http://deb.debian.org/debian bookworm/main amd64 libldap-2.5-0 amd64 2.5.13+dfsg-5 [183 kB]
+Get:5 http://deb.debian.org/debian bookworm/main amd64 libnghttp2-14 amd64 1.52.0-1+deb12u3 [72.4 kB]
+Get:6 http://deb.debian.org/debian bookworm/main amd64 libpsl5 amd64 0.21.2-1 [58.7 kB]
+Get:7 http://deb.debian.org/debian bookworm/main amd64 librtmp1 amd64 2.4+20151223.gitfa8646d.1-2+b2 [60.8 kB]
+Get:8 http://deb.debian.org/debian-security bookworm-security/main amd64 libssh2-1 amd64 1.10.0-3+deb12u1 [176 kB]
+Get:9 http://deb.debian.org/debian bookworm/main amd64 libcurl4 amd64 7.88.1-10+deb12u15 [392 kB]
+Get:10 http://deb.debian.org/debian bookworm/main amd64 curl amd64 7.88.1-10+deb12u15 [316 kB]
+Get:11 http://deb.debian.org/debian bookworm/main amd64 libpkgconf3 amd64 1.8.1-1 [36.1 kB]
+Get:12 http://deb.debian.org/debian bookworm/main amd64 libssl-dev amd64 3.0.20-1~deb12u2 [2443 kB]
+Get:13 http://deb.debian.org/debian bookworm/main amd64 pkgconf-bin amd64 1.8.1-1 [29.5 kB]
+Get:14 http://deb.debian.org/debian bookworm/main amd64 pkgconf amd64 1.8.1-1 [25.9 kB]
+Get:15 http://deb.debian.org/debian bookworm/main amd64 pkg-config amd64 1.8.1-1 [13.7 kB]
+debconf: delaying package configuration, since apt-utils is not installed
+Fetched 4163 kB in 1s (3948 kB/s)
+Selecting previously unselected package libbrotli1:amd64.
+(Reading database ... 9044 files and directories currently installed.)
+Preparing to unpack .../00-libbrotli1_1.0.9-2+b6_amd64.deb ...
+Unpacking libbrotli1:amd64 (1.0.9-2+b6) ...
+Selecting previously unselected package libsasl2-modules-db:amd64.
+Preparing to unpack .../01-libsasl2-modules-db_2.1.28+dfsg-10_amd64.deb ...
+Unpacking libsasl2-modules-db:amd64 (2.1.28+dfsg-10) ...
+Selecting previously unselected package libsasl2-2:amd64.
+Preparing to unpack .../02-libsasl2-2_2.1.28+dfsg-10_amd64.deb ...
+Unpacking libsasl2-2:amd64 (2.1.28+dfsg-10) ...
+Selecting previously unselected package libldap-2.5-0:amd64.
+Preparing to unpack .../03-libldap-2.5-0_2.5.13+dfsg-5_amd64.deb ...
+Unpacking libldap-2.5-0:amd64 (2.5.13+dfsg-5) ...
+Selecting previously unselected package libnghttp2-14:amd64.
+Preparing to unpack .../04-libnghttp2-14_1.52.0-1+deb12u3_amd64.deb ...
+Unpacking libnghttp2-14:amd64 (1.52.0-1+deb12u3) ...
+Selecting previously unselected package libpsl5:amd64.
+Preparing to unpack .../05-libpsl5_0.21.2-1_amd64.deb ...
+Unpacking libpsl5:amd64 (0.21.2-1) ...
+Selecting previously unselected package librtmp1:amd64.
+Preparing to unpack .../06-librtmp1_2.4+20151223.gitfa8646d.1-2+b2_amd64.deb ...
+Unpacking librtmp1:amd64 (2.4+20151223.gitfa8646d.1-2+b2) ...
+Selecting previously unselected package libssh2-1:amd64.
+Preparing to unpack .../07-libssh2-1_1.10.0-3+deb12u1_amd64.deb ...
+Unpacking libssh2-1:amd64 (1.10.0-3+deb12u1) ...
+Selecting previously unselected package libcurl4:amd64.
+Preparing to unpack .../08-libcurl4_7.88.1-10+deb12u15_amd64.deb ...
+Unpacking libcurl4:amd64 (7.88.1-10+deb12u15) ...
+Selecting previously unselected package curl.
+Preparing to unpack .../09-curl_7.88.1-10+deb12u15_amd64.deb ...
+Unpacking curl (7.88.1-10+deb12u15) ...
+Selecting previously unselected package libpkgconf3:amd64.
+Preparing to unpack .../10-libpkgconf3_1.8.1-1_amd64.deb ...
+Unpacking libpkgconf3:amd64 (1.8.1-1) ...
+Selecting previously unselected package libssl-dev:amd64.
+Preparing to unpack .../11-libssl-dev_3.0.20-1~deb12u2_amd64.deb ...
+Unpacking libssl-dev:amd64 (3.0.20-1~deb12u2) ...
+Selecting previously unselected package pkgconf-bin.
+Preparing to unpack .../12-pkgconf-bin_1.8.1-1_amd64.deb ...
+Unpacking pkgconf-bin (1.8.1-1) ...
+Selecting previously unselected package pkgconf:amd64.
+Preparing to unpack .../13-pkgconf_1.8.1-1_amd64.deb ...
+Unpacking pkgconf:amd64 (1.8.1-1) ...
+Selecting previously unselected package pkg-config:amd64.
+Preparing to unpack .../14-pkg-config_1.8.1-1_amd64.deb ...
+Unpacking pkg-config:amd64 (1.8.1-1) ...
+Setting up libpsl5:amd64 (0.21.2-1) ...
+Setting up libbrotli1:amd64 (1.0.9-2+b6) ...
+Setting up libnghttp2-14:amd64 (1.52.0-1+deb12u3) ...
+Setting up libsasl2-modules-db:amd64 (2.1.28+dfsg-10) ...
+Setting up libpkgconf3:amd64 (1.8.1-1) ...
+Setting up librtmp1:amd64 (2.4+20151223.gitfa8646d.1-2+b2) ...
+Setting up libssl-dev:amd64 (3.0.20-1~deb12u2) ...
+Setting up pkgconf-bin (1.8.1-1) ...
+Setting up libsasl2-2:amd64 (2.1.28+dfsg-10) ...
+Setting up libssh2-1:amd64 (1.10.0-3+deb12u1) ...
+Setting up libldap-2.5-0:amd64 (2.5.13+dfsg-5) ...
+Setting up pkgconf:amd64 (1.8.1-1) ...
+Setting up pkg-config:amd64 (1.8.1-1) ...
+Setting up libcurl4:amd64 (7.88.1-10+deb12u15) ...
+Setting up curl (7.88.1-10+deb12u15) ...
+Processing triggers for libc-bin (2.36-9+deb12u14) ...
+--> 0a9ea91b77a2
+[1/2] STEP 3/15: RUN rustup target add wasm32-unknown-unknown
+info: downloading component rust-std
+--> b69f12d3b019
+[1/2] STEP 4/15: RUN cargo install wasm-pack --locked
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded wasm-pack v0.15.0
+  Installing wasm-pack v0.15.0
+    Updating crates.io index
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded addr2line v0.25.1
+  Downloaded adler2 v2.0.1
+  Downloaded aes v0.8.4
+  Downloaded anstyle-parse v1.0.0
+  Downloaded anyhow v1.0.102
+  Downloaded anstyle v1.0.14
+  Downloaded anstyle-query v1.1.5
+  Downloaded cargo-platform v0.3.3
+  Downloaded constant_time_eq v0.3.1
+  Downloaded clap_lex v1.1.0
+  Downloaded colorchoice v1.0.5
+  Downloaded block-buffer v0.10.4
+  Downloaded errno v0.3.14
+  Downloaded env_filter v1.0.1
+  Downloaded equivalent v1.0.2
+  Downloaded cpufeatures v0.2.17
+  Downloaded crypto-common v0.1.7
+  Downloaded dirs-sys-next v0.1.2
+  Downloaded cfg-if v1.0.4
+  Downloaded hex v0.4.3
+  Downloaded num-conv v0.2.1
+  Downloaded untrusted v0.9.0
+  Downloaded pkg-config v0.3.33
+  Downloaded dirs-next v2.0.0
+  Downloaded generic-array v0.14.7
+  Downloaded utf8parse v0.2.2
+  Downloaded version_check v0.9.5
+  Downloaded webpki-roots v0.26.11
+  Downloaded utf8_iter v1.0.4
+  Downloaded zerofrom-derive v0.1.7
+  Downloaded heck v0.5.0
+  Downloaded xattr v1.6.1
+  Downloaded form_urlencoded v1.2.2
+  Downloaded path-clean v1.0.1
+  Downloaded zerofrom v0.1.8
+  Downloaded percent-encoding v2.3.2
+  Downloaded pbkdf2 v0.12.2
+  Downloaded zeroize_derive v1.4.3
+  Downloaded idna_adapter v1.2.2
+  Downloaded potential_utf v0.1.5
+  Downloaded inout v0.1.4
+  Downloaded is_executable v0.1.2
+  Downloaded time-core v0.1.8
+  Downloaded itoa v1.0.18
+  Downloaded sha1 v0.10.6
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded socks v0.3.4
+  Downloaded serde_spanned v1.1.1
+  Downloaded siphasher v1.0.3
+  Downloaded scopeguard v1.2.0
+  Downloaded subtle v2.6.1
+  Downloaded same-file v1.0.6
+  Downloaded shell-words v1.1.1
+  Downloaded anstream v1.0.0
+  Downloaded autocfg v1.5.0
+  Downloaded binary-install v0.4.1
+  Downloaded cargo_metadata v0.23.1
+  Downloaded crc v3.4.0
+  Downloaded env_logger v0.11.10
+  Downloaded serde_ignored v0.1.14
+  Downloaded siphasher v0.3.11
+  Downloaded byteorder v1.5.0
+  Downloaded cipher v0.4.4
+  Downloaded crc-catalog v2.5.0
+  Downloaded dialoguer v0.12.0
+  Downloaded find-msvc-tools v0.1.9
+  Downloaded displaydoc v0.2.5
+  Downloaded digest v0.10.7
+  Downloaded toml_datetime v1.1.1+spec-1.1.0
+  Downloaded toml_writer v1.1.1+spec-1.1.0
+  Downloaded which v8.0.2
+  Downloaded zstd v0.13.3
+  Downloaded deflate64 v0.1.12
+  Downloaded writeable v0.6.3
+  Downloaded xz2 v0.1.7
+  Downloaded deranged v0.5.8
+  Downloaded filetime v0.2.29
+  Downloaded walkdir v2.5.0
+  Downloaded yoke-derive v0.8.2
+  Downloaded human-panic v2.0.8
+  Downloaded zmij v1.0.21
+  Downloaded glob v0.3.3
+  Downloaded is_terminal_polyfill v1.70.2
+  Downloaded powerfmt v0.2.0
+  Downloaded zeroize v1.8.2
+  Downloaded simd-adler32 v0.3.9
+  Downloaded lock_api v0.4.14
+  Downloaded lzma-rs v0.3.0
+  Downloaded rustc-demangle v0.1.27
+  Downloaded thiserror-impl v2.0.18
+  Downloaded bitflags v2.11.1
+  Downloaded toml_parser v1.1.2+spec-1.1.0
+  Downloaded tinystr v0.8.3
+  Downloaded synstructure v0.13.2
+  Downloaded toml_datetime v0.7.5+spec-1.1.0
+  Downloaded clap_derive v4.6.1
+  Downloaded bzip2 v0.5.2
+  Downloaded getrandom v0.2.17
+  Downloaded iana-time-zone v0.1.65
+  Downloaded yoke v0.8.2
+  Downloaded semver v1.0.28
+  Downloaded fs4 v0.6.6
+  Downloaded rustls-pki-types v1.14.1
+  Downloaded smallvec v1.15.1
+  Downloaded zerovec-derive v0.11.3
+  Downloaded console v0.16.3
+  Downloaded fastrand v2.4.1
+  Downloaded thiserror v2.0.18
+  Downloaded zstd-safe v7.2.4
+  Downloaded quote v1.0.45
+  Downloaded hmac v0.12.1
+  Downloaded jobserver v0.1.34
+  Downloaded parking_lot_core v0.9.12
+  Downloaded strsim v0.11.1
+  Downloaded tempfile v3.27.0
+  Downloaded parking_lot v0.12.5
+  Downloaded uuid v1.23.1
+  Downloaded shlex v1.3.0
+  Downloaded zopfli v0.8.3
+  Downloaded toml v0.9.12+spec-1.1.0
+  Downloaded unicode-ident v1.0.24
+  Downloaded serde_derive v1.0.228
+  Downloaded toml v1.1.2+spec-1.1.0
+  Downloaded serde_core v1.0.228
+  Downloaded clap v4.6.1
+  Downloaded log v0.4.29
+  Downloaded getrandom v0.4.2
+  Downloaded icu_provider v2.2.0
+  Downloaded litemap v0.8.2
+  Downloaded icu_properties v2.2.0
+  Downloaded once_cell v1.21.4
+  Downloaded tar v0.4.45
+  Downloaded camino v1.2.2
+  Downloaded base64 v0.22.1
+  Downloaded crc32fast v1.5.0
+  Downloaded getrandom v0.3.4
+  Downloaded backtrace v0.3.76
+  Downloaded zerotrie v0.2.4
+  Downloaded serde v1.0.228
+  Downloaded icu_normalizer v2.2.0
+  Downloaded icu_normalizer_data v2.2.0
+  Downloaded num-traits v0.2.19
+  Downloaded url v2.5.8
+  Downloaded zip v2.4.2
+  Downloaded flate2 v1.1.9
+  Downloaded typenum v1.20.0
+  Downloaded ureq v2.12.1
+  Downloaded memchr v2.8.0
+  Downloaded icu_locale_core v2.2.0
+  Downloaded icu_collections v2.2.0
+  Downloaded miniz_oxide v0.8.9
+  Downloaded proc-macro2 v1.0.106
+  Downloaded zerovec v0.11.6
+  Downloaded rustls-webpki v0.103.13
+  Downloaded bumpalo v3.20.2
+  Downloaded cc v1.2.62
+  Downloaded indexmap v2.14.0
+  Downloaded serde_json v1.0.149
+  Downloaded winnow v0.7.15
+  Downloaded idna v1.1.0
+  Downloaded winnow v1.0.2
+  Downloaded hashbrown v0.17.1
+  Downloaded webpki-roots v1.0.7
+  Downloaded clap_builder v4.6.0
+  Downloaded icu_properties_data v2.2.0
+  Downloaded time v0.3.47
+  Downloaded unicode-width v0.2.2
+  Downloaded syn v2.0.117
+  Downloaded chrono v0.4.44
+  Downloaded sysinfo v0.38.4
+  Downloaded rustix v1.1.4
+  Downloaded rustls v0.23.40
+  Downloaded gimli v0.32.3
+  Downloaded object v0.37.3
+  Downloaded zstd-sys v2.0.16+zstd.1.5.7
+  Downloaded rustix v0.38.44
+  Downloaded ring v0.17.14
+  Downloaded bzip2-sys v0.1.13+1.0.8
+  Downloaded lzma-sys v0.1.20
+  Downloaded libc v0.2.186
+  Downloaded linux-raw-sys v0.4.15
+  Downloaded linux-raw-sys v0.12.1
+   Compiling libc v0.2.186
+   Compiling proc-macro2 v1.0.106
+   Compiling unicode-ident v1.0.24
+   Compiling quote v1.0.45
+   Compiling cfg-if v1.0.4
+   Compiling shlex v1.3.0
+   Compiling find-msvc-tools v0.1.9
+   Compiling serde_core v1.0.228
+   Compiling pkg-config v0.3.33
+   Compiling syn v2.0.117
+   Compiling jobserver v0.1.34
+   Compiling stable_deref_trait v1.2.1
+   Compiling version_check v0.9.5
+   Compiling cc v1.2.62
+   Compiling generic-array v0.14.7
+   Compiling typenum v1.20.0
+   Compiling writeable v0.6.3
+   Compiling memchr v2.8.0
+   Compiling litemap v0.8.2
+   Compiling crypto-common v0.1.7
+   Compiling icu_properties_data v2.2.0
+   Compiling bitflags v2.11.1
+   Compiling simd-adler32 v0.3.9
+   Compiling utf8_iter v1.0.4
+   Compiling icu_normalizer_data v2.2.0
+   Compiling smallvec v1.15.1
+   Compiling subtle v2.6.1
+   Compiling zstd-sys v2.0.16+zstd.1.5.7
+   Compiling ring v0.17.14
+   Compiling synstructure v0.13.2
+   Compiling rustix v1.1.4
+   Compiling crc32fast v1.5.0
+   Compiling log v0.4.29
+   Compiling adler2 v2.0.1
+   Compiling miniz_oxide v0.8.9
+   Compiling zerofrom-derive v0.1.7
+   Compiling yoke-derive v0.8.2
+   Compiling zerofrom v0.1.8
+   Compiling displaydoc v0.2.5
+   Compiling yoke v0.8.2
+   Compiling zerovec-derive v0.11.3
+   Compiling zeroize_derive v1.4.3
+   Compiling zeroize v1.8.2
+   Compiling zerotrie v0.2.4
+   Compiling rustls-pki-types v1.14.1
+   Compiling zerovec v0.11.6
+   Compiling tinystr v0.8.3
+   Compiling icu_locale_core v2.2.0
+   Compiling potential_utf v0.1.5
+   Compiling icu_collections v2.2.0
+   Compiling block-buffer v0.10.4
+   Compiling icu_provider v2.2.0
+   Compiling zmij v1.0.21
+   Compiling linux-raw-sys v0.12.1
+   Compiling serde v1.0.228
+   Compiling getrandom v0.4.2
+   Compiling icu_normalizer v2.2.0
+   Compiling icu_properties v2.2.0
+   Compiling digest v0.10.7
+   Compiling serde_derive v1.0.228
+   Compiling bzip2-sys v0.1.13+1.0.8
+   Compiling lzma-sys v0.1.20
+   Compiling getrandom v0.2.17
+   Compiling utf8parse v0.2.2
+   Compiling zstd-safe v7.2.4
+   Compiling untrusted v0.9.0
+   Compiling once_cell v1.21.4
+   Compiling serde_json v1.0.149
+   Compiling thiserror v2.0.18
+   Compiling byteorder v1.5.0
+   Compiling anstyle-parse v1.0.0
+   Compiling idna_adapter v1.2.2
+   Compiling thiserror-impl v2.0.18
+   Compiling inout v0.1.4
+   Compiling percent-encoding v2.3.2
+   Compiling itoa v1.0.18
+   Compiling autocfg v1.5.0
+   Compiling anstyle-query v1.1.5
+   Compiling rustix v0.38.44
+   Compiling getrandom v0.3.4
+   Compiling colorchoice v1.0.5
+   Compiling cpufeatures v0.2.17
+   Compiling rustls v0.23.40
+   Compiling anstyle v1.0.14
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling crc-catalog v2.5.0
+   Compiling object v0.37.3
+   Compiling powerfmt v0.2.0
+   Compiling deranged v0.5.8
+   Compiling crc v3.4.0
+   Compiling anstream v1.0.0
+   Compiling num-traits v0.2.19
+   Compiling form_urlencoded v1.2.2
+   Compiling cipher v0.4.4
+   Compiling idna v1.1.0
+   Compiling rustls-webpki v0.103.13
+   Compiling flate2 v1.1.9
+   Compiling hmac v0.12.1
+   Compiling webpki-roots v1.0.7
+   Compiling serde_spanned v1.1.1
+   Compiling time-core v0.1.8
+   Compiling toml_writer v1.1.1+spec-1.1.0
+   Compiling equivalent v1.0.2
+   Compiling hashbrown v0.17.1
+   Compiling linux-raw-sys v0.4.15
+   Compiling bumpalo v3.20.2
+   Compiling zip v2.4.2
+   Compiling camino v1.2.2
+   Compiling num-conv v0.2.1
+   Compiling gimli v0.32.3
+   Compiling parking_lot_core v0.9.12
+   Compiling anyhow v1.0.102
+   Compiling time v0.3.47
+   Compiling zopfli v0.8.3
+   Compiling indexmap v2.14.0
+   Compiling addr2line v0.25.1
+   Compiling xz2 v0.1.7
+   Compiling webpki-roots v0.26.11
+   Compiling pbkdf2 v0.12.2
+   Compiling url v2.5.8
+   Compiling aes v0.8.4
+   Compiling lzma-rs v0.3.0
+   Compiling bzip2 v0.5.2
+   Compiling sha1 v0.10.6
+   Compiling socks v0.3.4
+   Compiling xattr v1.6.1
+   Compiling toml_datetime v1.1.1+spec-1.1.0
+   Compiling dirs-sys-next v0.1.2
+   Compiling filetime v0.2.29
+   Compiling deflate64 v0.1.12
+   Compiling fastrand v2.4.1
+   Compiling constant_time_eq v0.3.1
+   Compiling scopeguard v1.2.0
+   Compiling unicode-width v0.2.2
+   Compiling winnow v1.0.2
+   Compiling heck v0.5.0
+   Compiling strsim v0.11.1
+   Compiling base64 v0.22.1
+   Compiling rustc-demangle v0.1.27
+   Compiling clap_lex v1.1.0
+   Compiling clap_builder v4.6.0
+   Compiling backtrace v0.3.76
+   Compiling zstd v0.13.3
+   Compiling ureq v2.12.1
+   Compiling clap_derive v4.6.1
+   Compiling toml_parser v1.1.2+spec-1.1.0
+   Compiling console v0.16.3
+   Compiling lock_api v0.4.14
+   Compiling tempfile v3.27.0
+   Compiling tar v0.4.45
+   Compiling dirs-next v2.0.0
+   Compiling toml v1.1.2+spec-1.1.0
+   Compiling fs4 v0.6.6
+   Compiling uuid v1.23.1
+   Compiling env_filter v1.0.1
+   Compiling sysinfo v0.38.4
+   Compiling toml_datetime v0.7.5+spec-1.1.0
+   Compiling semver v1.0.28
+   Compiling cargo-platform v0.3.3
+   Compiling winnow v0.7.15
+   Compiling iana-time-zone v0.1.65
+   Compiling shell-words v1.1.1
+   Compiling is_executable v0.1.2
+   Compiling siphasher v0.3.11
+   Compiling hex v0.4.3
+   Compiling same-file v1.0.6
+   Compiling walkdir v2.5.0
+   Compiling binary-install v0.4.1
+   Compiling dialoguer v0.12.0
+   Compiling toml v0.9.12+spec-1.1.0
+   Compiling chrono v0.4.44
+   Compiling cargo_metadata v0.23.1
+   Compiling human-panic v2.0.8
+   Compiling env_logger v0.11.10
+   Compiling parking_lot v0.12.5
+   Compiling clap v4.6.1
+   Compiling serde_ignored v0.1.14
+   Compiling which v8.0.2
+   Compiling siphasher v1.0.3
+   Compiling path-clean v1.0.1
+   Compiling glob v0.3.3
+   Compiling wasm-pack v0.15.0
+    Finished `release` profile [optimized] target(s) in 3m 09s
+  Installing /usr/local/cargo/bin/wasm-pack
+   Installed package `wasm-pack v0.15.0` (executable `wasm-pack`)
+--> 0fa1d5cbd918
+[1/2] STEP 5/15: WORKDIR /src
+--> 78dd1ebd4135
+[1/2] STEP 6/15: COPY Cargo.toml ./
+--> 6596fe12e223
+[1/2] STEP 7/15: COPY ocd-core/Cargo.toml ocd-core/
+--> 9921465abf7a
+[1/2] STEP 8/15: COPY ocd-cli/Cargo.toml ocd-cli/
+--> 183e9ce4d023
+[1/2] STEP 9/15: COPY ocd-wasm/Cargo.toml ocd-wasm/
+--> 60411ea85f9c
+[1/2] STEP 10/15: RUN mkdir -p ocd-core/src ocd-cli/src ocd-wasm/src     && echo "" > ocd-core/src/lib.rs     && echo "fn main() {}" > ocd-cli/src/main.rs     && echo "" > ocd-wasm/src/lib.rs     && cargo build --release --target wasm32-unknown-unknown -p ocd-wasm || true
+    Updating crates.io index
+     Locking 22 packages to latest compatible versions
+ Downloading crates ...
+  Downloaded futures-task v0.3.34
+  Downloaded cfg-if v1.0.5
+  Downloaded futures-core v0.3.34
+  Downloaded wasm-bindgen-shared v0.2.128
+  Downloaded wasm-bindgen-macro v0.2.128
+  Downloaded rustversion v1.0.23
+  Downloaded serde-wasm-bindgen v0.6.5
+  Downloaded slab v0.4.12
+  Downloaded pin-project-lite v0.2.17
+  Downloaded quote v1.0.47
+  Downloaded proc-macro2 v1.0.107
+  Downloaded serde_derive v1.0.229
+  Downloaded unicode-ident v1.0.26
+  Downloaded serde_core v1.0.229
+  Downloaded js-sys v0.3.105
+  Downloaded wasm-bindgen v0.2.128
+  Downloaded serde v1.0.229
+  Downloaded bumpalo v3.20.3
+  Downloaded wasm-bindgen-macro-support v0.2.128
+  Downloaded futures-util v0.3.34
+  Downloaded syn v3.0.6
+   Compiling unicode-ident v1.0.26
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling wasm-bindgen-shared v0.2.128
+   Compiling rustversion v1.0.23
+   Compiling serde_core v1.0.229
+   Compiling bumpalo v3.20.3
+   Compiling serde v1.0.229
+   Compiling syn v3.0.6
+   Compiling wasm-bindgen v0.2.128
+   Compiling futures-core v0.3.34
+   Compiling cfg-if v1.0.5
+   Compiling futures-task v0.3.34
+   Compiling pin-project-lite v0.2.17
+   Compiling slab v0.4.12
+   Compiling once_cell v1.21.4
+   Compiling futures-util v0.3.34
+   Compiling wasm-bindgen-macro-support v0.2.128
+   Compiling serde_derive v1.0.229
+   Compiling ocd-core v0.1.0 (/src/ocd-core)
+   Compiling wasm-bindgen-macro v0.2.128
+   Compiling js-sys v0.3.105
+   Compiling serde-wasm-bindgen v0.6.5
+   Compiling ocd-wasm v0.1.0 (/src/ocd-wasm)
+    Finished `release` profile [optimized] target(s) in 33.93s
+--> a095fdfcca6b
+[1/2] STEP 11/15: COPY ocd-core ocd-core
+--> 7e6833e648b6
+[1/2] STEP 12/15: COPY ocd-cli ocd-cli
+--> 1a4c22fb15aa
+[1/2] STEP 13/15: COPY ocd-wasm ocd-wasm
+--> 411200b7939d
+[1/2] STEP 14/15: COPY web web
+--> 4422e3389b8d
+[1/2] STEP 15/15: RUN touch ocd-core/src/lib.rs ocd-wasm/src/lib.rs     && cargo test -p ocd-core --release     && wasm-pack build ocd-wasm --target web --out-dir ../web/pkg --release
+   Compiling ocd-core v0.1.0 (/src/ocd-core)
+    Finished `release` profile [optimized] target(s) in 13.75s
+     Running unittests src/lib.rs (target/release/deps/ocd_core-58e01c679351eecd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/rules.rs (target/release/deps/rules-d328514ee789c404)
+
+running 14 tests
+test dropping_to_zero_hp_loses_the_run ... ok
+test a_full_run_always_terminates ... ok
+test events_never_carry_a_duration ... ok
+test a_run_replays_exactly_from_its_seed ... ok
+test firebolt_stops_on_the_first_creature ... ok
+test level_starts_in_a_coherent_state ... ok
+test frost_nova_makes_an_enemy_lose_its_turn ... ok
+test moving_spends_ap_and_rubble_costs_double ... ok
+test spells_respect_ember_ap_and_cooldown ... ok
+test the_returned_path_is_contiguous_and_starts_where_the_mover_stood ... ok
+test killing_the_boss_wins_the_run ... ok
+test every_legal_action_is_actually_applicable ... ok
+test the_warden_telegraphs_its_lance_before_firing ... ok
+test walls_and_creatures_are_not_walked_through ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests ocd_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[INFO]: Checking for the Wasm target...
+[INFO]: Compiling to Wasm...
+   Compiling ocd-core v0.1.0 (/src/ocd-core)
+   Compiling ocd-wasm v0.1.0 (/src/ocd-wasm)
+    Finished `release` profile [optimized] target(s) in 2.84s
+[INFO]: Installing wasm-bindgen...
+[INFO]: Optimizing wasm binaries with `wasm-opt`...
+[INFO]: Optional field missing from Cargo.toml: 'repository'. This is not necessary, but recommended
+[INFO]: License key is set in Cargo.toml but no LICENSE file(s) were found; Please add the LICENSE file(s) to your project directory
+[INFO]: :-) Done in 20.77s
+[INFO]: :-) Your wasm pkg is ready to publish at web/pkg.
+--> 0612b7c96bf7
+[2/2] STEP 1/7: FROM docker.io/library/nginx:alpine
+Trying to pull docker.io/library/nginx:alpine...
+Getting image source signatures
+Copying blob f408df9a891a done   | 
+Copying blob fb08ee61b60d done   | 
+Copying blob e2de96513ba9 done   | 
+Copying blob 873bdb7a78a1 done   | 
+Copying blob ce3e77cbba4d done   | 
+Copying blob cb2f2cc9a341 done   | 
+Copying blob c0ac6b3b9c77 done   | 
+Copying blob 90de1d15efe2 done   | 
+Copying config 55fcc661c2 done   | 
+Writing manifest to image destination
+[2/2] STEP 2/7: COPY web/nginx.conf /etc/nginx/conf.d/default.conf
+--> 182f263996f4
+[2/2] STEP 3/7: COPY --from=build /src/web /usr/share/nginx/html
+--> bd7cd755e0a8
+[2/2] STEP 4/7: RUN rm -f /usr/share/nginx/html/nginx.conf     && for f in index.html css/style.css js/main.js js/iso.js js/fx.js js/anim.js                 js/i18n.js pkg/ocd_wasm.js pkg/ocd_wasm_bg.wasm; do          [ -s "/usr/share/nginx/html/$f" ] || { echo "MISSING FILE: $f"; exit 1; };        done     && grep -q '\[hidden\]' /usr/share/nginx/html/css/style.css     && echo "assets complete"     && nginx -t
+assets complete
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+--> b0520561bdda
+[2/2] STEP 5/7: EXPOSE 8080
+--> 1769f905b85e
+[2/2] STEP 6/7: HEALTHCHECK --interval=30s --timeout=3s   CMD wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1
+WARN[0321] HEALTHCHECK is not supported for OCI image format and will be ignored. Must use `docker` format 
+--> b479fdcc28d0
+[2/2] STEP 7/7: CMD ["nginx", "-g", "daemon off;"]
+[2/2] COMMIT ember-crypt
+WARN[0322] HEALTHCHECK is not supported for OCI image format and will be ignored. Must use `docker` format 
+--> 7a8225e6b590
+Successfully tagged localhost/ember-crypt:latest
+7a8225e6b5907c285368472d31343e9dc576c0a08c3c23aa6256388ccef2e490
+
+   http://10.205.234.216:8080
+
+█████████████████████████████████
+█████████████████████████████████
+████ ▄▄▄▄▄ █   █▄█▀▄▀█ ▄▄▄▄▄ ████
+████ █   █ █ ▀▄ █▀█▄▄█ █   █ ████
+████ █▄▄▄█ █▀██▀▀▀▄▀▄█ █▄▄▄█ ████
+████▄▄▄▄▄▄▄█▄▀▄█ █ █ █▄▄▄▄▄▄▄████
+████▄▄██ ▄▄██▀▀▄▀  ████ █ ▄ ▄████
+████▄ ▀▄█▀▄ ▄█▀ ▄▀ ██ ▄██▄ ▀█████
+████  ▀▄▀█▄▄▀▀▄█▄▀ ▀▄█▄  ▄▄ ▄████
+██████  █ ▄▄█▀ █▀██▄ █▄█▄  ▀█████
+████▄▄███▄▄█▀ █▄▀▄   ▄▄▄ █▄██████
+████ ▄▄▄▄▄ █▀▄▀ ▄ ▄▀ █▄█  ▄▀█████
+████ █   █ █▄▀▄█▄ ▀▄▄▄ ▄▄ ▄▄ ████
+████ █▄▄▄█ █▀▄ █▀█▀▄▄▀█  ██ █████
+████▄▄▄▄▄▄▄█▄██▄█▄▄█▄█▄█▄█▄▄▄████
+█████████████████████████████████
+█████████████████████████████████
+
+   Port 8080 looks closed in firewalld, so phones will just time out.
+   Open it for this session:
+     sudo firewall-cmd --add-port=8080/tcp
+   Or for good:
+     sudo firewall-cmd --add-port=8080/tcp --permanent && sudo firewall-cmd --reload
+
+/usr/bin/podman run --rm -i -t -p "8080:8080" --name ember-crypt ember-crypt
+/docker-entrypoint.sh: /docker-entrypoint.d/ is not empty, will attempt to perform configuration
+/docker-entrypoint.sh: Looking for shell scripts in /docker-entrypoint.d/
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh
+10-listen-on-ipv6-by-default.sh: info: Getting the checksum of /etc/nginx/conf.d/default.conf
+10-listen-on-ipv6-by-default.sh: info: /etc/nginx/conf.d/default.conf differs from the packaged version
+/docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh
+/docker-entrypoint.sh: Configuration complete; ready for start up
+2026/09/20 12:04:36 [notice] 1#1: using the "epoll" event method
+2026/09/20 12:04:36 [notice] 1#1: nginx/1.31.6
+2026/09/20 12:04:36 [notice] 1#1: built by gcc 15.2.0 (Alpine 15.2.0) 
+2026/09/20 12:04:36 [notice] 1#1: OS: Linux 7.2.5-200.fc44.x86_64
+2026/09/20 12:04:36 [notice] 1#1: getrlimit(RLIMIT_NOFILE): 1048576:1048576
+2026/09/20 12:04:36 [notice] 1#1: start worker processes
+2026/09/20 12:04:36 [notice] 1#1: start worker process 24
+2026/09/20 12:04:36 [notice] 1#1: start worker process 25
+2026/09/20 12:04:36 [notice] 1#1: start worker process 26
+2026/09/20 12:04:36 [notice] 1#1: start worker process 27
+10.205.234.36 - - [20/Sep/2026:12:05:09 +0000] "GET / HTTP/1.1" 200 1489 "-" "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Mobile/15E148 Safari/604.1" "-"
+10.205.234.36 - - [20/Sep/2026:12:05:09 +0000] "GET /css/style.css HTTP/1.1" 200 4009 "http://10.205.234.216:8080/" "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Mobile/15E148 Safari/604.1" "-"
+10.205.234.36 - - [20/Sep/2026:12:05:09 +0000] "GET /js/main.js HTTP/1.1" 200 6275 "http://10.205.234.216:8080/" "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Mobile/15E148 Safari/604.1" "-"
+10.205.234.36 - - [20/Sep/2026:12:05:09 +0000] "GET /js/iso.js HTTP/1.1" 200 1122 "http://10.205.234.216:8080/" "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Mobile/15E148 Safari/604.1" "-"
+10.205.234.36 - - [20/Sep/2026:12:05:09 +0000] "GET /pkg/ocd_wasm.js HTTP/1.1" 200 5918 "http://10.205.234.216:8080/" "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Mobile/15E148 Safari/604.1" "-"
+10.205.234.36 - - [20/Sep/2026:12:05:09 +0000] "GET /js/fx.js HTTP/1.1" 200 2156 "http://10.205.234.216:8080/" "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Mobile/15E148 Safari/604.1" "-"
+10.205.234.36 - - [20/Sep/2026:12:05:09 +0000] "GET /js/i18n.js HTTP/1.1" 200 2428 "http://10.205.234.216:8080/" "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Mobile/15E148 Safari/604.1" "-"
+10.205.234.36 - - [20/Sep/2026:12:05:09 +0000] "GET /js/anim.js HTTP/1.1" 200 3228 "http://10.205.234.216:8080/" "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Mobile/15E148 Safari/604.1" "-"
+10.205.234.36 - - [20/Sep/2026:12:05:09 +0000] "GET /pkg/ocd_wasm_bg.wasm HTTP/1.1" 200 59540 "http://10.205.234.216:8080/" "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Mobile/15E148 Safari/604.1" "-"
+10.205.234.36 - - [20/Sep/2026:12:05:09 +0000] "GET /favicon.ico HTTP/1.1" 200 1489 "http://10.205.234.216:8080/" "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Mobile/15E148 Safari/604.1" "-"
+10.205.234.144 - - [20/Sep/2026:12:08:13 +0000] "GET / HTTP/1.1" 200 1489 "-" "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36" "-"
+10.205.234.144 - - [20/Sep/2026:12:08:14 +0000] "GET /css/style.css HTTP/1.1" 200 4009 "http://10.205.234.216:8080/" "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36" "-"
+10.205.234.144 - - [20/Sep/2026:12:08:14 +0000] "GET /js/main.js HTTP/1.1" 200 6275 "http://10.205.234.216:8080/" "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36" "-"
+10.205.234.144 - - [20/Sep/2026:12:08:14 +0000] "GET /js/iso.js HTTP/1.1" 200 1122 "http://10.205.234.216:8080/js/main.js" "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36" "-"
+10.205.234.144 - - [20/Sep/2026:12:08:14 +0000] "GET /pkg/ocd_wasm.js HTTP/1.1" 200 5918 "http://10.205.234.216:8080/js/main.js" "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36" "-"
+10.205.234.144 - - [20/Sep/2026:12:08:14 +0000] "GET /js/fx.js HTTP/1.1" 200 2156 "http://10.205.234.216:8080/js/main.js" "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36" "-"
+10.205.234.144 - - [20/Sep/2026:12:08:14 +0000] "GET /js/anim.js HTTP/1.1" 200 3228 "http://10.205.234.216:8080/js/main.js" "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36" "-"
+10.205.234.144 - - [20/Sep/2026:12:08:14 +0000] "GET /js/i18n.js HTTP/1.1" 200 2428 "http://10.205.234.216:8080/js/main.js" "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36" "-"
+10.205.234.144 - - [20/Sep/2026:12:08:14 +0000] "GET /pkg/ocd_wasm_bg.wasm HTTP/1.1" 200 59540 "http://10.205.234.216:8080/" "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36" "-"
+10.205.234.144 - - [20/Sep/2026:12:08:14 +0000] "GET /favicon.ico HTTP/1.1" 200 1489 "http://10.205.234.216:8080/" "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36" "-"
+^C2026/09/20 12:10:01 [notice] 27#27: signal 2 (SIGINT) received, exiting
+2026/09/20 12:10:01 [notice] 27#27: exiting
+2026/09/20 12:10:01 [notice] 26#26: signal 2 (SIGINT) received, exiting
+2026/09/20 12:10:01 [notice] 1#1: signal 2 (SIGINT) received, exiting
+2026/09/20 12:10:01 [notice] 26#26: exiting
+2026/09/20 12:10:01 [notice] 25#25: signal 2 (SIGINT) received, exiting
+2026/09/20 12:10:01 [notice] 25#25: exiting
+2026/09/20 12:10:01 [notice] 24#24: signal 2 (SIGINT) received, exiting
+2026/09/20 12:10:01 [notice] 24#24: exiting
+2026/09/20 12:10:01 [notice] 26#26: exit
+2026/09/20 12:10:01 [notice] 27#27: exit
+2026/09/20 12:10:01 [notice] 25#25: exit
+2026/09/20 12:10:01 [notice] 24#24: exit
+2026/09/20 12:10:01 [notice] 1#1: signal 17 (SIGCHLD) received from 25
+2026/09/20 12:10:01 [notice] 1#1: worker process 25 exited with code 0
+2026/09/20 12:10:01 [notice] 1#1: signal 29 (SIGIO) received
+2026/09/20 12:10:01 [notice] 1#1: signal 17 (SIGCHLD) received from 26
+2026/09/20 12:10:01 [notice] 1#1: worker process 26 exited with code 0
+2026/09/20 12:10:01 [notice] 1#1: signal 29 (SIGIO) received
+2026/09/20 12:10:01 [notice] 1#1: signal 17 (SIGCHLD) received from 27
+2026/09/20 12:10:01 [notice] 1#1: worker process 27 exited with code 0
+2026/09/20 12:10:01 [notice] 1#1: signal 17 (SIGCHLD) received from 24
+2026/09/20 12:10:01 [notice] 1#1: worker process 24 exited with code 0
+2026/09/20 12:10:01 [notice] 1#1: exit
