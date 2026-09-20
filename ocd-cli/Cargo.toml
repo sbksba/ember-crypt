@@ -1,0 +1,6 @@
+[package]
+name = "ocd-cli"
+version.workspace = true
+edition.workspace = true
+[dependencies]
+ocd-core = { path = "../ocd-core" }
