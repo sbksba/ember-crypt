@@ -146,8 +146,25 @@ html, body {
 
 /* --- Board ------------------------------------------------------------ */
 
-#stage { position: relative; display: grid; place-items: start center; }
-#board { position: relative; transform-origin: top center; }
+/* The dungeon is larger than the screen, so the stage is a window and the board
+   slides behind it. transform-origin has to be the top-left corner or the
+   camera arithmetic in Scene.focus is off by half a board. */
+#stage {
+  position: relative;
+  overflow: hidden;
+  height: 56vh;
+  min-height: 260px;
+  border: 1px solid var(--pierre-bord);
+  border-radius: 3px;
+  background: #0b0908;
+}
+#board {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  transition: transform .18s ease-out;
+}
 #tiles, #actors { position: absolute; inset: 0; }
 #actors { pointer-events: none; }
 
@@ -210,6 +227,10 @@ html, body {
   box-shadow: 0 0 9px 3px rgba(255,138,52,.55);
 }
 
+.tile.is-dark { visibility: hidden; }
+.tile.is-arena[data-kind="floor"] {
+  background: linear-gradient(180deg, #7d6450 0 var(--t-h), #4a3a2c var(--t-h));
+}
 .tile.is-move  { filter: brightness(1.32) saturate(.8); }
 .tile.is-cast  { filter: brightness(1.2) hue-rotate(-18deg) saturate(1.5); }
 .tile.is-hit   { filter: brightness(1.15) sepia(.5) saturate(3) hue-rotate(-25deg); }

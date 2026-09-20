@@ -2,7 +2,7 @@
 //! makes replay and property tests possible.
 
 use crate::event::Phase;
-use crate::geom::{Pos, H, W};
+use crate::geom::{Dims, Pos, Rect};
 use crate::rng::Rng;
 
 pub type EntityId = u32;
@@ -14,6 +14,9 @@ pub const MAX_AP: u32 = 3;
 /// That forces a choice between pressure and repositioning.
 pub const ATTACK_AP: u32 = 2;
 pub const MAX_EMBER: u32 = 4;
+/// How far the player sees. Measured in Chebyshev distance, so the lit area is
+/// a square clipped by walls rather than a diamond.
+pub const SIGHT: i32 = 7;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[cfg_attr(
@@ -36,6 +39,12 @@ impl Tile {
         !matches!(self, Tile::Wall)
     }
     pub fn blocks_line(self) -> bool {
+        matches!(self, Tile::Wall)
+    }
+    /// Walls stop sight as well as projectiles. Kept separate from
+    /// `blocks_line` so a future tile can do one without the other — smoke that
+    /// blocks sight but not a bolt, a grate that does the reverse.
+    pub fn blocks_sight(self) -> bool {
         matches!(self, Tile::Wall)
     }
     pub fn move_cost(self) -> u32 {
@@ -151,6 +160,10 @@ pub struct Entity {
     pub max_hp: u32,
     /// Loses its action next round (frost nova).
     pub slowed: bool,
+    /// Dormant creatures do not act. On a full dungeon every enemy pathing to
+    /// the player every round would both trivialise stealth and cost more than
+    /// the whole rest of the turn.
+    pub awake: bool,
     /// Tiles of the upcoming flame lance (warden only).
     pub telegraph: Vec<Pos>,
 }
@@ -164,6 +177,7 @@ impl Entity {
             hp: kind.max_hp(),
             max_hp: kind.max_hp(),
             slowed: false,
+            awake: false,
             telegraph: Vec::new(),
         }
     }
@@ -181,6 +195,7 @@ impl Entity {
 pub struct State {
     pub seed: u64,
     pub rng: Rng,
+    pub dims: Dims,
     pub turn: u32,
     pub phase: Phase,
     pub ap: u32,
@@ -188,23 +203,42 @@ pub struct State {
     /// Remaining cooldown per spell, indexed by `SpellId::index`.
     pub cooldowns: [u32; 3],
     pub tiles: Vec<Tile>,
+    /// Currently lit tiles, indexed like `tiles`. Visibility is part of the
+    /// state, not a rendering layer: it restricts what the player may target,
+    /// so a replay has to reproduce it exactly.
+    pub visible: Vec<bool>,
     pub entities: Vec<Entity>,
+    /// The boss room. Crossing into it starts the ember clock.
+    pub arena: Rect,
+    /// Round the player first set foot in the arena, if they have.
+    pub arena_entered: Option<u32>,
     pub next_id: EntityId,
     pub victory: Option<bool>,
 }
 
 impl State {
+    /// Anything off the grid reads as wall, so callers never have to bounds
+    /// check before asking what is underfoot.
     pub fn tile(&self, p: Pos) -> Tile {
-        if !p.in_bounds() {
+        if !self.dims.contains(p) {
             return Tile::Wall;
         }
-        self.tiles[(p.y * W + p.x) as usize]
+        self.tiles[self.dims.index(p)]
     }
 
     pub fn set_tile(&mut self, p: Pos, t: Tile) {
-        if p.in_bounds() {
-            self.tiles[(p.y * W + p.x) as usize] = t;
+        if self.dims.contains(p) {
+            let i = self.dims.index(p);
+            self.tiles[i] = t;
         }
+    }
+
+    pub fn is_visible(&self, p: Pos) -> bool {
+        self.dims.contains(p) && self.visible[self.dims.index(p)]
+    }
+
+    pub fn in_arena(&self, p: Pos) -> bool {
+        self.arena.contains(p)
     }
 
     pub fn entity_at(&self, p: Pos) -> Option<&Entity> {
@@ -225,7 +259,7 @@ impl State {
 
     /// A free tile is walkable and unoccupied.
     pub fn free(&self, p: Pos) -> bool {
-        p.in_bounds() && self.tile(p).walkable() && self.entity_at(p).is_none()
+        self.dims.contains(p) && self.tile(p).walkable() && self.entity_at(p).is_none()
     }
 
     pub fn enemies_alive(&self) -> usize {
@@ -251,6 +285,14 @@ impl State {
     }
 
     pub fn dimensions(&self) -> (i32, i32) {
-        (W, H)
+        (self.dims.w, self.dims.h)
+    }
+
+    /// Enemies the player can actually see. The renderer draws these and no
+    /// others, so a dormant wretch in the dark stays a surprise.
+    pub fn visible_enemies(&self) -> impl Iterator<Item = &Entity> {
+        self.entities
+            .iter()
+            .filter(|e| e.alive() && e.kind.is_enemy() && self.is_visible(e.pos))
     }
 }

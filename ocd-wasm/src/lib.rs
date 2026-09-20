@@ -5,6 +5,7 @@
 use ocd_core::event::Phase;
 use ocd_core::rules::{legal_actions, reachable_tiles};
 use ocd_core::state::{Entity, Tile};
+use ocd_core::{Dims, Rect};
 use ocd_core::{apply, new_game, Action, Event, State};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -21,6 +22,12 @@ use wasm_bindgen::prelude::*;
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct View<'a> {
+    dims: Dims,
+    /// Currently lit tiles, indexed like `tiles`. The renderer draws nothing
+    /// else, so the dark stays dark.
+    visible: &'a [bool],
+    arena: Rect,
+    arena_entered: Option<u32>,
     turn: u32,
     phase: Phase,
     ap: u32,
@@ -34,6 +41,10 @@ struct View<'a> {
 impl<'a> From<&'a State> for View<'a> {
     fn from(s: &'a State) -> Self {
         View {
+            dims: s.dims,
+            visible: &s.visible,
+            arena: s.arena,
+            arena_entered: s.arena_entered,
             turn: s.turn,
             phase: s.phase,
             ap: s.ap,

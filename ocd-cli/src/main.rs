@@ -8,17 +8,24 @@
 //! ```
 
 use ocd_core::event::Phase;
-use ocd_core::geom::{H, W};
-use ocd_core::rules::legal_actions;
+use ocd_core::rules::{legal_actions, reach};
 use ocd_core::state::{Kind, Tile};
 use ocd_core::{apply, new_game, replay, Action, Event, Pos, SpellId, State};
 
+/// Renders what the player can actually see. Unlit tiles print as blank, which
+/// is the quickest way to eyeball whether the field of view behaves.
 fn render(s: &State) -> String {
     let danger = s.danger_tiles();
+    let (w, h) = s.dimensions();
     let mut out = String::new();
-    for y in 0..H {
-        for x in 0..W {
+    for y in 0..h {
+        for x in 0..w {
             let p = Pos::new(x, y);
+            if !s.is_visible(p) {
+                out.push(' ');
+                out.push(' ');
+                continue;
+            }
             let c = match s.entity_at(p).map(|e| e.kind) {
                 Some(Kind::Player) => '@',
                 Some(Kind::Wretch) => 'w',
@@ -38,18 +45,52 @@ fn render(s: &State) -> String {
     }
     let p = s.player();
     out.push_str(&format!(
-        "round {}  hp {}/{}  ap {}  ember {}  enemies {}\n",
+        "round {}  hp {}/{}  ap {}  ember {}  awake {}  arena {}\n",
         s.turn,
         p.hp,
         p.max_hp,
         s.ap,
         s.ember,
-        s.enemies_alive()
+        s.entities.iter().filter(|e| e.alive() && e.kind.is_enemy() && e.awake).count(),
+        match s.arena_entered {
+            Some(t) => format!("entered round {}", t),
+            None => "not reached".into(),
+        }
     ));
     if let Some(b) = s.boss() {
         out.push_str(&format!("warden {}/{} hp\n", b.hp, b.max_hp));
     }
     out
+}
+
+/// Distance from every tile to the arena, as a path length rather than a
+/// straight line.
+///
+/// Steering by Manhattan distance traps a bot against the far wall of a room:
+/// entering the corridor briefly increases the straight-line distance, so a
+/// greedy step never takes it. A flow field from the destination has no local
+/// minima, which is exactly the property that is missing.
+fn flow_to_arena(s: &State) -> Vec<Option<(u32, Option<Pos>)>> {
+    reach(s, s.arena.center(), 4096)
+}
+
+/// Picks the legal move that gets closest to the arena along the flow field.
+fn step_to_arena(s: &State, actions: &[Action], danger: &[Pos]) -> Option<Action> {
+    let flow = flow_to_arena(s);
+    let dims = s.dimensions();
+    let idx = |p: Pos| (p.y * dims.0 + p.x) as usize;
+    let here = flow[idx(s.player().pos)].map(|(c, _)| c).unwrap_or(u32::MAX);
+    actions
+        .iter()
+        .filter_map(|a| match a {
+            Action::MoveTo { to } if !danger.contains(to) => {
+                flow[idx(*to)].map(|(c, _)| (c, *a))
+            }
+            _ => None,
+        })
+        .filter(|(c, _)| *c < here)
+        .min_by_key(|(c, _)| *c)
+        .map(|(_, a)| a)
 }
 
 /// Greedy bot: strike if possible, otherwise cast at a target, otherwise close
@@ -68,13 +109,9 @@ fn greedy_choice(s: &State) -> Action {
     }) {
         return *a;
     }
-    let goal = s
-        .entities
-        .iter()
-        .filter(|e| e.alive() && e.kind.is_enemy())
-        .min_by_key(|e| e.pos.manhattan(ppos))
-        .map(|e| e.pos);
-    if let Some(goal) = goal {
+    // Only creatures in sight count as targets; otherwise the bot would home in
+    // on a sleeper three rooms away through solid rock.
+    if let Some(goal) = s.visible_enemies().min_by_key(|e| e.pos.manhattan(ppos)).map(|e| e.pos) {
         let best = actions
             .iter()
             .filter_map(|a| match a {
@@ -88,6 +125,9 @@ fn greedy_choice(s: &State) -> Action {
             }
         }
     }
+    if let Some(a) = step_to_arena(s, &actions, &[]) {
+        return a;
+    }
     Action::EndTurn
 }
 
@@ -98,18 +138,12 @@ fn cautious_choice(s: &State) -> Action {
     let me = s.player();
     let ppos = me.pos;
     let danger = s.danger_tiles();
-    let adjacent = s
-        .entities
-        .iter()
-        .filter(|e| e.alive() && e.kind.is_enemy() && e.pos.adjacent(ppos))
-        .count();
+    let adjacent = s.visible_enemies().filter(|e| e.pos.adjacent(ppos)).count();
 
     let safety = |p: &Pos| -> (i32, i32) {
         let threatened = danger.contains(p) as i32;
         let nearest = s
-            .entities
-            .iter()
-            .filter(|e| e.alive() && e.kind.is_enemy())
+            .visible_enemies()
             .map(|e| e.pos.manhattan(*p))
             .min()
             .unwrap_or(9);
@@ -199,20 +233,9 @@ fn cautious_choice(s: &State) -> Action {
         return *a;
     }
 
-    // 6. Otherwise close on the boss through a safe tile.
-    if let Some(boss) = s.boss().map(|b| b.pos) {
-        let best = actions
-            .iter()
-            .filter_map(|a| match a {
-                Action::MoveTo { to } if !danger.contains(to) => Some((to.manhattan(boss), *a)),
-                _ => None,
-            })
-            .min_by_key(|(d, _)| *d);
-        if let Some((d, a)) = best {
-            if d < ppos.manhattan(boss) {
-                return a;
-            }
-        }
+    // 6. Otherwise head for the arena, through a safe tile.
+    if let Some(a) = step_to_arena(s, &actions, &danger) {
+        return a;
     }
     Action::EndTurn
 }
@@ -308,6 +331,8 @@ fn main() {
 
     // Replay contract: exactly the computation a server would redo.
     let replayed = replay(seed, &log).expect("the log replays");
-    assert_eq!(replayed.victory, Some(won));
+    // A run that hit the step guard has no verdict at all, so compare the
+    // outcome rather than asserting the option is populated.
+    assert_eq!(replayed.victory.unwrap_or(false), won);
     println!("replayed from (seed, actions): identical state");
 }

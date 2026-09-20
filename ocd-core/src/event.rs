@@ -76,6 +76,15 @@ pub enum Event {
         who: EntityId,
         at: Pos,
     },
+    /// A sleeper noticed the player. Emitted once per creature.
+    Awoken {
+        who: EntityId,
+        at: Pos,
+    },
+    /// The player crossed into the boss room. This is what starts the clock.
+    ArenaEntered {
+        turn: u32,
+    },
     /// The embers die down. From a given round on, the crypt drains the player,
     /// harder and harder. This is the run's clock: without it you could flee
     /// forever on a 7x7 grid.

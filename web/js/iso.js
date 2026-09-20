@@ -36,18 +36,29 @@ export const TILE_H = Math.round(TILE_W * TILT);
  */
 export const WALL_H = Math.max(2, Math.round(52 * (1 - TILT)));
 
-export const GRID_W = 7;
-export const GRID_H = 7;
-
 /** Padding so that edge pillars are not clipped. */
 const PAD_X = TILE_W / 2;
 const PAD_Y = WALL_H + TILE_H;
 
-export const BOARD_W = (GRID_W + GRID_H) * (TILE_W / 2) + PAD_X * 2;
-export const BOARD_H = (GRID_W + GRID_H) * (TILE_H / 2) + PAD_Y + TILE_H;
+// The grid is sized by the generator now, so these are set once the first
+// snapshot arrives rather than baked in. `export let` gives importers a live
+// binding, so everyone sees the update without a second plumbing path.
+export let GRID_W = 0;
+export let GRID_H = 0;
+export let BOARD_W = 0;
+export let BOARD_H = 0;
 
-const ORIGIN_X = BOARD_W / 2;
-const ORIGIN_Y = PAD_Y;
+let ORIGIN_X = 0;
+let ORIGIN_Y = PAD_Y;
+
+/** Sizes the projection for a dungeon. Call before projecting anything. */
+export function setGrid(w, h) {
+  GRID_W = w;
+  GRID_H = h;
+  BOARD_W = (w + h) * (TILE_W / 2) + PAD_X * 2;
+  BOARD_H = (w + h) * (TILE_H / 2) + PAD_Y + TILE_H;
+  ORIGIN_X = BOARD_W / 2;
+}
 
 /** Screen centre of tile (x, y), in board-local pixels. */
 export function project(x, y) {

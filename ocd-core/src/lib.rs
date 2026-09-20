@@ -14,6 +14,7 @@
 
 pub mod action;
 pub mod event;
+pub mod fov;
 pub mod geom;
 pub mod level;
 pub mod rng;
@@ -22,7 +23,7 @@ pub mod state;
 
 pub use action::{Action, RuleError};
 pub use event::{Event, Phase};
-pub use geom::{Dir, Pos};
+pub use geom::{Dims, Dir, Pos, Rect};
 pub use level::new_game;
 pub use rules::{apply, legal_actions, replay};
 pub use state::{Entity, EntityId, Kind, SpellId, State, Tile};

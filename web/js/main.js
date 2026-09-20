@@ -7,7 +7,7 @@
 // accordingly. If a button is enabled, its action is legal.
 
 import init, { Game } from '../pkg/ocd_wasm.js';
-import { BOARD_W, BOARD_H, GRID_W, GRID_H, TILE_W, TILE_H, WALL_H, project, depth } from './iso.js';
+import { BOARD_W, BOARD_H, TILE_W, TILE_H, WALL_H, project, depth, setGrid } from './iso.js';
 import { Fx } from './fx.js';
 import { Director } from './anim.js';
 import { t, applyStaticText, detectLanguage, setLanguage, getLanguage, LANGUAGES } from './i18n.js';
@@ -53,23 +53,43 @@ class Scene {
     css.setProperty('--t-h', TILE_H + 'px');
     css.setProperty('--t-h-half', TILE_H / 2 + 'px');
 
+    this.stage = root.querySelector('#stage');
+    this.scale = 1;
+    this.grid = null;
+    window.addEventListener('resize', () => this.focus());
+  }
+
+  /** Builds the tile grid once the dungeon's size is known. */
+  buildGrid(w, h) {
+    if (this.grid && this.grid.w === w && this.grid.h === h) return;
+    this.grid = { w, h };
+    setGrid(w, h);
+    this.tilesLayer.innerHTML = '';
+    this.tileEls.clear();
     this.board.style.width = BOARD_W + 'px';
     this.board.style.height = BOARD_H + 'px';
-    this.buildTiles();
-    this.fit();
-    window.addEventListener('resize', () => this.fit());
+    this.fx.resize();
+    this.buildTiles(w, h);
   }
 
-  fit() {
-    const avail = this.root.querySelector('#stage').clientWidth;
-    const scale = Math.min(1.15, Math.max(0.5, avail / BOARD_W));
-    this.board.style.transform = `scale(${scale})`;
-    this.root.querySelector('#stage').style.height = BOARD_H * scale + 'px';
+  /**
+   * Centres the view on the player. The board used to be scaled to fit the
+   * screen, which stops working the moment the map is larger than the screen:
+   * now the camera moves instead.
+   */
+  focus(pos) {
+    if (pos) this.focused = pos;
+    const at = this.focused;
+    if (!at) return;
+    const p = project(at.x, at.y);
+    const x = this.stage.clientWidth / 2 - p.x * this.scale;
+    const y = this.stage.clientHeight / 2 - p.y * this.scale;
+    this.board.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${this.scale})`;
   }
 
-  buildTiles() {
-    for (let y = 0; y < GRID_H; y++) {
-      for (let x = 0; x < GRID_W; x++) {
+  buildTiles(w, h) {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
         const p = project(x, y);
         const el = document.createElement('button');
         el.className = 'tile';
@@ -172,9 +192,14 @@ class Scene {
 
   /** Realigns the whole view on the engine's state. Safety net. */
   sync(state) {
+    this.buildGrid(state.dims.w, state.dims.h);
     const seen = new Set();
     for (const e of state.entities) {
       if (e.hp <= 0) continue;
+      // A creature standing in the dark is not drawn at all — that is the whole
+      // point of the fog. The player is always drawn.
+      const lit = state.visible[e.pos.y * state.dims.w + e.pos.x];
+      if (e.id !== 0 && !lit) continue;
       seen.add(e.id);
       if (!this.sprites.has(e.id)) this.add(e.id, e.kind, e.pos);
       const el = this.sprites.get(e.id);
@@ -187,12 +212,17 @@ class Scene {
       if (!seen.has(id)) this.dissolve(id, 0);
     }
 
+    const w = state.dims.w;
     state.tiles.forEach((t, i) => {
-      const x = i % GRID_W;
-      const y = Math.floor(i / GRID_W);
+      const x = i % w;
+      const y = Math.floor(i / w);
       const el = this.tileEls.get(`${x},${y}`);
+      if (!el) return;
       el.dataset.kind = t;
       el.style.setProperty('--wall-h', t === 'wall' ? WALL_H + 'px' : '0px');
+      // Fog is current line of sight only: an unlit tile is simply not drawn.
+      el.classList.toggle('is-dark', !state.visible[i]);
+      el.classList.toggle('is-arena', inRect(state.arena, x, y));
     });
 
     this.setTurn(state.turn, state.ap, state.ember);
@@ -200,8 +230,11 @@ class Scene {
     this.markDanger(
       state.entities.filter((e) => e.hp > 0).flatMap((e) => e.telegraph ?? []),
     );
-    const boss = state.entities.find((e) => e.kind === 'warden' && e.hp > 0);
+    const boss = state.entities.find(
+      (e) => e.kind === 'warden' && e.hp > 0 && state.visible[e.pos.y * state.dims.w + e.pos.x],
+    );
     this.setBoss(boss);
+    this.focus(state.entities.find((e) => e.id === 0).pos);
     this.state = state;
   }
 
@@ -290,6 +323,10 @@ class Scene {
     void el.offsetWidth;
     el.classList.add('is-on');
   }
+}
+
+function inRect(r, x, y) {
+  return x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
 }
 
 function pips(container, value, max) {

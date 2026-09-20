@@ -6,16 +6,19 @@
 
 use crate::action::{Action, RuleError};
 use crate::event::{Event, Phase};
-use crate::geom::{Dir, Pos, H, W};
+use crate::fov;
+use crate::geom::{Dims, Dir, Pos};
 use crate::state::{
-    Entity, EntityId, Kind, SpellId, State, Tile, ATTACK_AP, MAX_AP, MAX_EMBER, PLAYER,
+    Entity, EntityId, Kind, SpellId, State, Tile, ATTACK_AP, MAX_AP, MAX_EMBER, PLAYER, SIGHT,
 };
 
 const CRIT_PERCENT: u32 = 20;
 const LANCE_DAMAGE: u32 = 4;
 const SPAWN_EVERY: u32 = 3;
-/// Round from which the crypt starts draining the player.
-const DECAY_FROM: u32 = 12;
+/// Rounds spent inside the arena before the crypt starts draining the player.
+/// The clock is relative to arrival, not to the start of the run: exploring a
+/// dungeon must not eat the budget meant for the boss fight.
+const DECAY_FROM: u32 = 8;
 /// How many rounds between each increase of the drain.
 const DECAY_STEP: u32 = 3;
 
@@ -23,9 +26,7 @@ const DECAY_STEP: u32 = 3;
 // Movement
 // ---------------------------------------------------------------------------
 
-fn index(p: Pos) -> usize {
-    (p.y * W + p.x) as usize
-}
+
 
 /// Cost to enter a tile, and the tile it was reached from (`None` at the
 /// origin).
@@ -37,9 +38,9 @@ pub type Reach = Vec<Option<Step>>;
 /// Dijkstra over the grid (rubble costs 2). Returns, for every tile, the
 /// cheapest cost and the tile it was reached from.
 pub fn reach(state: &State, from: Pos, budget: u32) -> Reach {
-    let n = (W * H) as usize;
-    let mut best: Reach = vec![None; n];
-    best[index(from)] = Some((0, None));
+    let dims = state.dims;
+    let mut best: Reach = vec![None; dims.len()];
+    best[dims.index(from)] = Some((0, None));
 
     // Naive priority queue: the grid holds 49 tiles, which is plenty, and it
     // keeps the visit order perfectly deterministic.
@@ -52,7 +53,7 @@ pub fn reach(state: &State, from: Pos, budget: u32) -> Reach {
             .unwrap();
         frontier.remove(i);
 
-        if best[index(pos)].map(|(c, _)| c < cost).unwrap_or(false) {
+        if best[dims.index(pos)].map(|(c, _)| c < cost).unwrap_or(false) {
             continue;
         }
         for nb in pos.neighbors() {
@@ -68,8 +69,8 @@ pub fn reach(state: &State, from: Pos, budget: u32) -> Reach {
             if nc > budget {
                 continue;
             }
-            if best[index(nb)].map(|(c, _)| nc < c).unwrap_or(true) {
-                best[index(nb)] = Some((nc, Some(pos)));
+            if best[dims.index(nb)].map(|(c, _)| nc < c).unwrap_or(true) {
+                best[dims.index(nb)] = Some((nc, Some(pos)));
                 frontier.push((nc, nb));
             }
         }
@@ -77,12 +78,12 @@ pub fn reach(state: &State, from: Pos, budget: u32) -> Reach {
     best
 }
 
-fn rebuild_path(best: &[Option<Step>], from: Pos, to: Pos) -> Option<Vec<Pos>> {
-    best[index(to)]?;
+fn rebuild_path(dims: Dims, best: &[Option<Step>], from: Pos, to: Pos) -> Option<Vec<Pos>> {
+    best[dims.index(to)]?;
     let mut path = vec![to];
     let mut cur = to;
     while cur != from {
-        let (_, prev) = best[index(cur)]?;
+        let (_, prev) = best[dims.index(cur)]?;
         cur = prev?;
         path.push(cur);
     }
@@ -93,16 +94,12 @@ fn rebuild_path(best: &[Option<Step>], from: Pos, to: Pos) -> Option<Vec<Pos>> {
 /// Every tile reachable within `budget`, excluding the starting tile.
 pub fn reachable_tiles(state: &State, from: Pos, budget: u32) -> Vec<Pos> {
     let best = reach(state, from, budget);
-    let mut out = Vec::new();
-    for y in 0..H {
-        for x in 0..W {
-            let p = Pos::new(x, y);
-            if p != from && best[index(p)].is_some() {
-                out.push(p);
-            }
-        }
-    }
-    out
+    let dims = state.dims;
+    state
+        .dims
+        .iter()
+        .filter(|p| *p != from && best[dims.index(*p)].is_some())
+        .collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -116,7 +113,7 @@ pub fn ray(state: &State, from: Pos, dir: Dir, range: i32) -> Vec<Pos> {
     let mut cur = from;
     for _ in 0..range {
         cur = cur.step(dir);
-        if !cur.in_bounds() || state.tile(cur).blocks_line() {
+        if !state.dims.contains(cur) || state.tile(cur).blocks_line() {
             break;
         }
         out.push(cur);
@@ -131,7 +128,7 @@ fn bolt_path(state: &State, from: Pos, dir: Dir, range: i32) -> (Vec<Pos>, Optio
     let mut cur = from;
     for _ in 0..range {
         cur = cur.step(dir);
-        if !cur.in_bounds() || state.tile(cur).blocks_line() {
+        if !state.dims.contains(cur) || state.tile(cur).blocks_line() {
             break;
         }
         out.push(cur);
@@ -171,6 +168,45 @@ fn deal_damage(state: &mut State, target: EntityId, amount: u32, crit: bool, out
         });
         if let Some(e) = state.get_mut(target) {
             e.telegraph.clear();
+        }
+    }
+}
+
+/// Recomputes what the player can see, wakes whatever is now in plain sight,
+/// and fires the arena trigger. Called after every player displacement and at
+/// the start of each round.
+fn refresh_sight(s: &mut State, out: &mut Vec<Event>) {
+    let eye = s.player().pos;
+    s.visible = fov::compute(s, eye, SIGHT);
+
+    let newly: Vec<(EntityId, Pos)> = s
+        .entities
+        .iter()
+        .filter(|e| e.alive() && e.kind.is_enemy() && !e.awake && s.is_visible(e.pos))
+        .map(|e| (e.id, e.pos))
+        .collect();
+    for (id, at) in newly {
+        if let Some(e) = s.get_mut(id) {
+            e.awake = true;
+        }
+        out.push(Event::Awoken { who: id, at });
+    }
+
+    if s.arena_entered.is_none() && s.in_arena(eye) {
+        s.arena_entered = Some(s.turn);
+        out.push(Event::ArenaEntered { turn: s.turn });
+        // Everything in the boss room rouses at once. Walking in is the
+        // commitment; there is no picking the guards off from the doorway.
+        let ids: Vec<EntityId> = s
+            .entities
+            .iter()
+            .filter(|e| e.alive() && e.kind.is_enemy() && s.in_arena(e.pos) && !e.awake)
+            .map(|e| e.id)
+            .collect();
+        for id in ids {
+            let at = s.get(id).map(|e| e.pos).unwrap_or(eye);
+            s.get_mut(id).unwrap().awake = true;
+            out.push(Event::Awoken { who: id, at });
         }
     }
 }
@@ -227,8 +263,13 @@ pub fn apply(state: &State, action: Action) -> Result<(State, Vec<Event>), RuleE
 }
 
 fn player_move(s: &mut State, to: Pos, out: &mut Vec<Event>) -> Result<(), RuleError> {
-    if !to.in_bounds() {
+    if !s.dims.contains(to) {
         return Err(RuleError::OutOfBounds);
+    }
+    // You cannot walk to a tile you have never laid eyes on. Path-finding
+    // through the dark would hand the player a map they have not earned.
+    if !s.is_visible(to) {
+        return Err(RuleError::Unreachable);
     }
     if !s.tile(to).walkable() || s.entity_at(to).is_some() {
         return Err(RuleError::Blocked);
@@ -238,17 +279,19 @@ fn player_move(s: &mut State, to: Pos, out: &mut Vec<Event>) -> Result<(), RuleE
         return Err(RuleError::Unreachable);
     }
     let best = reach(s, from, s.ap);
-    let Some((cost, _)) = best[index(to)] else {
+    let dims = s.dims;
+    let Some((cost, _)) = best[dims.index(to)] else {
         return Err(RuleError::Unreachable);
     };
     if cost > s.ap {
         return Err(RuleError::NotEnoughAp);
     }
-    let path = rebuild_path(&best, from, to).ok_or(RuleError::Unreachable)?;
+    let path = rebuild_path(s.dims, &best, from, to).ok_or(RuleError::Unreachable)?;
 
     s.get_mut(PLAYER).unwrap().pos = to;
     s.ap -= cost;
     out.push(Event::Moved { who: PLAYER, path });
+    refresh_sight(s, out);
     out.push(Event::ApChanged { value: s.ap });
     Ok(())
 }
@@ -351,8 +394,11 @@ fn player_cast(
             }
         }
         SpellId::Blink => {
-            if !target.in_bounds() {
+            if !s.dims.contains(target) {
                 return Err(RuleError::OutOfBounds);
+            }
+            if !s.is_visible(target) {
+                return Err(RuleError::Unreachable);
             }
             if from.manhattan(target) > spell.range() {
                 return Err(RuleError::OutOfRange);
@@ -369,6 +415,7 @@ fn player_cast(
                 area: vec![from, target],
             });
             s.get_mut(PLAYER).unwrap().pos = target;
+            refresh_sight(s, out);
         }
     }
 
@@ -396,10 +443,13 @@ fn end_turn(s: &mut State, out: &mut Vec<Event>) {
         phase: Phase::Enemies,
     });
 
+    // Sleepers are skipped entirely: no pathfinding, no attack, no cost. On a
+    // full dungeon this is the difference between a handful of path searches
+    // per round and one for every creature on the map.
     let ids: Vec<EntityId> = s
         .entities
         .iter()
-        .filter(|e| e.alive() && e.kind.is_enemy())
+        .filter(|e| e.alive() && e.kind.is_enemy() && e.awake)
         .map(|e| e.id)
         .collect();
 
@@ -438,10 +488,11 @@ fn step_toward(s: &mut State, id: EntityId, steps: u32, out: &mut Vec<Event>) {
     // Find the cheapest reachable tile adjacent to the player, then walk
     // `steps` tiles along that path.
     let best = reach(s, from, 64);
+    let dims = s.dims;
     let mut target = None;
     let mut target_cost = u32::MAX;
     for p in goal.neighbors() {
-        if let Some((c, _)) = best[index(p)] {
+        if let Some((c, _)) = best[dims.index(p)] {
             if c < target_cost {
                 target_cost = c;
                 target = Some(p);
@@ -449,7 +500,7 @@ fn step_toward(s: &mut State, id: EntityId, steps: u32, out: &mut Vec<Event>) {
         }
     }
     let Some(target) = target else { return };
-    let Some(path) = rebuild_path(&best, from, target) else {
+    let Some(path) = rebuild_path(s.dims, &best, from, target) else {
         return;
     };
     let take = (steps as usize + 1).min(path.len());
@@ -516,7 +567,7 @@ fn warden_turn(s: &mut State, id: EntityId, out: &mut Vec<Event>) {
     let pos = s.get(id).unwrap().pos;
     let ppos = s.player().pos;
     if let Some(dir) = pos.dir_to(ppos) {
-        let area = ray(s, pos, dir, W.max(H));
+        let area = ray(s, pos, dir, s.dims.w.max(s.dims.h));
         if area.contains(&ppos) {
             s.get_mut(id).unwrap().telegraph = area.clone();
             out.push(Event::Telegraph { who: id, area });
@@ -541,15 +592,12 @@ fn maybe_spawn(s: &mut State, boss: EntityId, out: &mut Vec<Event>) {
         return;
     }
     let origin = b.pos;
-    let mut candidates: Vec<Pos> = Vec::new();
-    for y in 0..H {
-        for x in 0..W {
-            let p = Pos::new(x, y);
-            if s.free(p) && p.manhattan(origin) <= 3 && p != s.player().pos {
-                candidates.push(p);
-            }
-        }
-    }
+    let player = s.player().pos;
+    let candidates: Vec<Pos> = s
+        .dims
+        .iter()
+        .filter(|p| s.free(*p) && p.manhattan(origin) <= 3 && *p != player)
+        .collect();
     if candidates.is_empty() {
         return;
     }
@@ -564,11 +612,17 @@ fn maybe_spawn(s: &mut State, boss: EntityId, out: &mut Vec<Event>) {
     });
 }
 
-fn decay_damage(turn: u32) -> u32 {
-    if turn < DECAY_FROM {
+/// Nothing drains until the player commits to the boss room, and then the
+/// pressure ramps from that moment.
+fn decay_damage(turn: u32, arena_entered: Option<u32>) -> u32 {
+    let Some(entered) = arena_entered else {
+        return 0;
+    };
+    let inside = turn.saturating_sub(entered);
+    if inside < DECAY_FROM {
         0
     } else {
-        1 + (turn - DECAY_FROM) / DECAY_STEP
+        1 + (inside - DECAY_FROM) / DECAY_STEP
     }
 }
 
@@ -577,7 +631,7 @@ fn start_turn(s: &mut State, out: &mut Vec<Event>) {
     s.phase = Phase::Player;
     s.ap = MAX_AP;
 
-    let drain = decay_damage(s.turn);
+    let drain = decay_damage(s.turn, s.arena_entered);
     if drain > 0 {
         out.push(Event::EmbersDying { damage: drain });
         deal_damage(s, PLAYER, drain, false, out);
@@ -603,6 +657,8 @@ fn start_turn(s: &mut State, out: &mut Vec<Event>) {
         });
     }
 
+    refresh_sight(s, out);
+
     out.push(Event::PhaseChanged {
         phase: Phase::Player,
     });
@@ -627,15 +683,21 @@ pub fn legal_actions(state: &State) -> Vec<Action> {
     out.push(Action::EndTurn);
     let from = state.player().pos;
 
+    // Reachable is not the same as legal any more: `player_move` refuses a tile
+    // the player cannot see, so the filter has to be applied here too or the UI
+    // would offer moves the engine rejects.
     for to in reachable_tiles(state, from, state.ap) {
-        out.push(Action::MoveTo { to });
+        if state.is_visible(to) {
+            out.push(Action::MoveTo { to });
+        }
     }
     if state.ap >= ATTACK_AP {
         for p in from.neighbors() {
-            if state
-                .entity_at(p)
-                .map(|e| e.kind.is_enemy())
-                .unwrap_or(false)
+            if state.is_visible(p)
+                && state
+                    .entity_at(p)
+                    .map(|e| e.kind.is_enemy())
+                    .unwrap_or(false)
             {
                 out.push(Action::Attack { target: p });
             }
@@ -661,12 +723,13 @@ pub fn legal_actions(state: &State) -> Vec<Action> {
                 target: from,
             }),
             SpellId::Blink => {
-                for y in 0..H {
-                    for x in 0..W {
-                        let p = Pos::new(x, y);
-                        if from.manhattan(p) <= spell.range() && state.free(p) && p != from {
-                            out.push(Action::Cast { spell, target: p });
-                        }
+                for p in state.dims.iter() {
+                    if from.manhattan(p) <= spell.range()
+                        && state.free(p)
+                        && state.is_visible(p)
+                        && p != from
+                    {
+                        out.push(Action::Cast { spell, target: p });
                     }
                 }
             }
