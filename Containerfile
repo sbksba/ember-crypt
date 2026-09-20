@@ -28,6 +28,7 @@ RUN mkdir -p ocd-core/src ocd-cli/src ocd-wasm/src \
     && cargo build --release --target wasm32-unknown-unknown -p ocd-wasm || true
 
 COPY ocd-core ocd-core
+COPY tools tools
 COPY ocd-cli ocd-cli
 COPY ocd-wasm ocd-wasm
 COPY web web

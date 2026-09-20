@@ -140,6 +140,66 @@ steps back.
 
 ---
 
+## Authoring tools
+
+The dungeon is generated from the seed, but the boss room is drawn by hand. Both
+have tooling.
+
+```sh
+make map SEED=42     # print a whole generated dungeon, fog ignored
+make survey N=500    # scan seeds for unreachable or stunted dungeons
+make prefabs         # validate every file in ocd-core/prefabs
+make editor          # paint rooms at http://localhost:8081/editor.html
+```
+
+### Prefabs
+
+A prefab is a room drawn as text — the same grid `make map` prints:
+
+```
+name: chandelier
+kind: arena
+---
+#####+#####
+#*.......*#
+#....w....#
+#..#...#..#
+#....W....#
+#..#.,.#..#
+#....w....#
+#*.......*#
+#####+#####
+```
+
+`#` wall, `.` floor, `,` rubble, `*` brazier, `@` player start, `W` warden,
+`w` wretch, `+` a door where a corridor may attach. Marker glyphs leave floor
+behind them, so nothing ever starts inside rock.
+
+Doors are the reason the format exists. The generator joins corridors to a door
+rather than wherever geometry lands them, so a carefully drawn wall never gets
+punched through.
+
+Files live in `ocd-core/prefabs/` and are embedded at build time. Editing
+`chandelier.map` changes the boss room without touching Rust. A malformed prefab
+fails loudly rather than generating a silently broken dungeon, and `make
+prefabs` catches it before it gets that far.
+
+### The editor
+
+`tools/editor.html` is plain HTML with no build step. It paints on a grid,
+previews in the game's isometric projection, and round-trips the text format —
+paste a prefab in, edit, copy it back out. Its validation mirrors
+`prefab.rs`, so it will not let you export a file the engine would reject.
+
+### Surveying the generator
+
+`make survey` is the guard against a bad tuning pass. It reports how many seeds
+produce an unreachable arena (it should always be zero — connectivity is
+structural) and the spread of approach lengths, because an average hides the bad
+cases: a dungeon three tiles long is as broken as one that never connects.
+
+---
+
 ## Architecture
 
 Three layers, separated by two contracts.

@@ -12,8 +12,10 @@
 
 IMAGE_DEV := ember-crypt-dev
 IMAGE_WEB := ember-crypt
-PORT      ?= 8080
-N         ?= 500
+PORT        ?= 8080
+EDITOR_PORT ?= 8081
+SEED        ?= 42
+N           ?= 500
 
 PODMAN := $(shell command -v podman 2>/dev/null)
 # `-t` only when a terminal is attached, so the targets also work in CI.
@@ -43,7 +45,7 @@ else
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help test bench wasm serve serve-local lan image dev-image fmt clippy check clean clean-volumes
+.PHONY: help test bench wasm serve serve-local lan map survey prefabs editor image dev-image fmt clippy check clean clean-volumes
 
 help:
 	@echo "The Ember Crypt"
@@ -53,6 +55,13 @@ help:
 	@echo "  make wasm            compile ocd-wasm into web/pkg"
 	@echo "  make serve [PORT=]   build and serve the game on :$(PORT)"
 	@echo "  make lan             same, plus the address phones on your network use"
+	@echo ""
+	@echo "  authoring tools"
+	@echo "  make map [SEED=42]   print a generated dungeon, no fog"
+	@echo "  make survey [N=500]  scan seeds for unreachable or stunted dungeons"
+	@echo "  make prefabs         validate every file in ocd-core/prefabs"
+	@echo "  make editor          serve the prefab editor on :$(EDITOR_PORT)"
+	@echo ""
 	@echo "  make image           build the delivery image only"
 	@echo "  make fmt clippy      format and lint"
 	@echo "  make check           fmt --check, clippy and tests, as CI would"
@@ -85,6 +94,27 @@ wasm: $(TOOLCHAIN)
 	@find ocd-core ocd-cli ocd-wasm -name '*.rs' -exec touch {} +
 	$(RUN) wasm-pack build ocd-wasm --target web --out-dir ../web/pkg --release
 	@echo "   web/pkg ready: $$(du -sh web/pkg | cut -f1)"
+
+map: $(TOOLCHAIN)
+	$(RUN) cargo run --release -p ocd-cli -- --map --seed $(SEED)
+
+survey: $(TOOLCHAIN)
+	$(RUN) cargo run --release -p ocd-cli -- --survey $(N)
+
+# Every prefab is parsed and echoed back. A file that fails here would panic at
+# run time instead, which is a much worse place to learn about a typo.
+prefabs: $(TOOLCHAIN)
+	@for f in ocd-core/prefabs/*.map; do \
+	  echo "-> $$f"; \
+	  $(RUN) cargo run --quiet --release -p ocd-cli -- --check-prefab "$$f" >/dev/null || exit 1; \
+	done
+	@echo "all prefabs valid"
+
+# Plain HTML with no build step, so file:// works too — this just avoids
+# clipboard and download restrictions some browsers put on local files.
+editor:
+	@echo "-> http://localhost:$(EDITOR_PORT)/editor.html (Ctrl-C to stop)"
+	@cd tools && python3 -m http.server $(EDITOR_PORT)
 
 image: wasm
 	$(PODMAN) build -f Containerfile -t $(IMAGE_WEB) .

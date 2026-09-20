@@ -11,6 +11,7 @@
 
 use crate::event::Phase;
 use crate::fov;
+use crate::prefab::{self, Marker, Prefab};
 use crate::geom::{Dims, Pos, Rect};
 use crate::rng::Rng;
 use crate::state::{Entity, Kind, State, Tile, MAX_AP, PLAYER, SIGHT};
@@ -21,22 +22,30 @@ pub const MAP_H: i32 = 25;
 const ROOMS: usize = 6;
 const ROOM_MIN: i32 = 5;
 const ROOM_MAX: i32 = 8;
-/// The boss room is carved larger than the rest, so arriving feels like arrival.
-const ARENA_W: i32 = 11;
-const ARENA_H: i32 = 9;
+/// The boss room is authored, not carved. Edit `prefabs/chandelier.map` (or
+/// open it in `tools/editor.html`) and the change ships without touching Rust.
+const ARENA_SRC: &str = include_str!("../prefabs/chandelier.map");
+
+/// Parsed once per run. A malformed prefab is a build-time authoring mistake,
+/// so failing loudly beats generating a silently broken dungeon.
+fn arena_prefab() -> Prefab {
+    prefab::parse(ARENA_SRC).unwrap_or_else(|e| panic!("prefabs/chandelier.map: {e}"))
+}
 
 pub fn new_game(seed: u64) -> State {
     let dims = Dims::new(MAP_W, MAP_H);
     let mut rng = Rng::from_seed(seed);
     let mut tiles = vec![Tile::Wall; dims.len()];
+    let plan = arena_prefab();
+    let (arena_w, arena_h) = (plan.w, plan.h);
 
     // --- rooms -------------------------------------------------------------
     let mut rooms: Vec<Rect> = Vec::new();
 
     // The arena is placed first, hard against one edge, so it is always far
     // from wherever the player starts.
-    let arena_y = 1 + rng.below((dims.h - ARENA_H - 2).max(1) as u32) as i32;
-    let arena = Rect::new(dims.w - ARENA_W - 1, arena_y, ARENA_W, ARENA_H);
+    let arena_y = 1 + rng.below((dims.h - arena_h - 2).max(1) as u32) as i32;
+    let arena = Rect::new(dims.w - arena_w - 1, arena_y, arena_w, arena_h);
     rooms.push(arena);
 
     let mut tries = 0;
@@ -45,7 +54,7 @@ pub fn new_game(seed: u64) -> State {
         let w = ROOM_MIN + rng.below((ROOM_MAX - ROOM_MIN + 1) as u32) as i32;
         let h = ROOM_MIN + rng.below((ROOM_MAX - ROOM_MIN + 1) as u32) as i32;
         // Rooms stay out of the arena's column so the approach is a corridor.
-        let x = 1 + rng.below((dims.w - ARENA_W - w - 3).max(1) as u32) as i32;
+        let x = 1 + rng.below((dims.w - arena_w - w - 3).max(1) as u32) as i32;
         let y = 1 + rng.below((dims.h - h - 2).max(1) as u32) as i32;
         let r = Rect::new(x, y, w, h);
         if rooms.iter().any(|o| r.touches(o, 2)) {
@@ -54,10 +63,15 @@ pub fn new_game(seed: u64) -> State {
         rooms.push(r);
     }
 
-    for r in &rooms {
+    for r in rooms.iter().skip(1) {
         for p in r.iter() {
             tiles[dims.index(p)] = Tile::Floor;
         }
+    }
+    // The arena is stamped from the prefab rather than carved, so its walls,
+    // braziers and pillars are exactly what was drawn.
+    for p in plan_iter(&plan) {
+        tiles[dims.index(Pos::new(arena.x + p.x, arena.y + p.y))] = plan.tile(p);
     }
 
     // --- corridors ---------------------------------------------------------
@@ -65,7 +79,30 @@ pub fn new_game(seed: u64) -> State {
     // property of the construction, not something to verify afterwards.
     for i in 1..rooms.len() {
         let a = rooms[i].center();
-        let b = rooms[i - 1].center();
+        // Joining to the arena aims at one of its doors; joining to an ordinary
+        // room aims at the middle. Without that, a corridor would breach the
+        // prefab's wall wherever it happened to arrive.
+        let b = if i == 1 {
+            let doors: Vec<Pos> = plan
+                .doors()
+                .map(|d| Pos::new(arena.x + d.x, arena.y + d.y))
+                .collect();
+            let pick = doors[rng.below(doors.len().max(1) as u32) as usize % doors.len()];
+            // Step one tile outside the door so the corridor meets it head on.
+            let out = if pick.y == arena.y {
+                Pos::new(pick.x, pick.y - 1)
+            } else if pick.y == arena.y + arena.h - 1 {
+                Pos::new(pick.x, pick.y + 1)
+            } else if pick.x == arena.x {
+                Pos::new(pick.x - 1, pick.y)
+            } else {
+                Pos::new(pick.x + arena.w, pick.y)
+            };
+            tiles[dims.index(pick)] = Tile::Floor;
+            out
+        } else {
+            rooms[i - 1].center()
+        };
         let horizontal_first = rng.chance(50);
         carve_l(&mut tiles, dims, a, b, horizontal_first);
     }
@@ -88,22 +125,6 @@ pub fn new_game(seed: u64) -> State {
         arena_entered: None,
         victory: None,
     };
-
-    // Four pillars and corner braziers in the arena: the silhouette that reads
-    // best in isometric view, and the cover that keeps the flame lance fair.
-    let c = arena.center();
-    for (dx, dy) in [(-2, -2), (2, -2), (-2, 2), (2, 2)] {
-        state.set_tile(Pos::new(c.x + dx, c.y + dy), Tile::Wall);
-    }
-    for (dx, dy) in [
-        (-(ARENA_W / 2), -(ARENA_H / 2)),
-        (ARENA_W / 2, -(ARENA_H / 2)),
-        (-(ARENA_W / 2), ARENA_H / 2),
-        (ARENA_W / 2, ARENA_H / 2),
-    ] {
-        state.set_tile(Pos::new(c.x + dx, c.y + dy), Tile::Brazier);
-    }
-    state.set_tile(c, Tile::Rubble);
 
     // One brazier per ordinary room, and a little rubble to break up the floor.
     for r in rooms.iter().skip(1) {
@@ -133,7 +154,13 @@ pub fn new_game(seed: u64) -> State {
     state.entities.push(Entity::new(PLAYER, Kind::Player, start));
     state.next_id = PLAYER + 1;
 
-    let warden_pos = free_near(&state, Pos::new(c.x, c.y - 2));
+    let at = |p: Pos| Pos::new(arena.x + p.x, arena.y + p.y);
+    let warden_pos = plan
+        .markers_of(Marker::Warden)
+        .next()
+        .map(at)
+        .unwrap_or_else(|| arena.center());
+    let warden_pos = free_near(&state, warden_pos);
     push_entity(&mut state, Kind::Warden, warden_pos);
 
     // One sleeper per room along the way, plus a guard inside the arena.
@@ -144,9 +171,10 @@ pub fn new_game(seed: u64) -> State {
         let p = free_near(&state, r.center());
         push_entity(&mut state, Kind::Wretch, p);
     }
-    for (dx, dy) in [(-3, 0), (3, 1)] {
-        let guard = free_near(&state, Pos::new(c.x + dx, c.y + dy));
-        push_entity(&mut state, Kind::Wretch, guard);
+    let guards: Vec<Pos> = plan.markers_of(Marker::Wretch).map(at).collect();
+    for g in guards {
+        let g = free_near(&state, g);
+        push_entity(&mut state, Kind::Wretch, g);
     }
 
     state.visible = fov::compute(&state, start, SIGHT);
@@ -200,4 +228,10 @@ fn carve_line(tiles: &mut [Tile], dims: Dims, a: Pos, b: Pos) {
             }
         }
     }
+}
+
+
+/// Every position inside a prefab, in reading order.
+fn plan_iter(p: &Prefab) -> impl Iterator<Item = Pos> + '_ {
+    (0..p.h).flat_map(move |y| (0..p.w).map(move |x| Pos::new(x, y)))
 }

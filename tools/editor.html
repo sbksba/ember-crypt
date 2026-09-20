@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Crypt — prefab editor</title>
+<style>
+:root{--stone:#221d1a;--stone-hi:#332b25;--edge:#4a3f36;--bone:#e6dcc6;--blood:#8f1519;--ember:#ff8a34}
+*{box-sizing:border-box}
+body{margin:0;padding:1.4rem;background:#141110;color:var(--bone);
+ font:15px/1.6 system-ui,sans-serif}
+h1{font:400 1.3rem/1.2 Georgia,serif;margin:0 0 .2rem}
+.sub{color:#9a8d79;font-size:.82rem;margin:0 0 1.2rem}
+.wrap{display:flex;gap:1.4rem;flex-wrap:wrap;align-items:flex-start}
+.panel{background:linear-gradient(var(--stone-hi),var(--stone));border:1px solid var(--edge);
+ border-top:2px solid var(--blood);border-radius:3px;padding:.9rem}
+label{font-size:.78rem;color:#9a8d79;display:block;margin-bottom:.2rem}
+input,select,textarea,button{font:inherit;background:var(--stone);color:var(--bone);
+ border:1px solid var(--edge);border-radius:3px;padding:.4rem .5rem}
+input[type=number]{width:5rem}
+textarea{width:100%;height:14rem;font-family:ui-monospace,monospace;font-size:13px;line-height:1.35}
+button{cursor:pointer}
+button.primary{background:linear-gradient(#cf2b26,#8f1519);border-color:#5e0d10}
+.row{display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap;margin-bottom:.8rem}
+.brushes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;margin-bottom:.8rem}
+.brush{display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;text-align:left}
+.brush.on{border-color:var(--ember);box-shadow:0 0 0 1px var(--ember) inset}
+.sw{width:15px;height:15px;border:1px solid #241e19;flex:0 0 auto}
+.key{font-size:.7rem;color:#8e8270;margin-left:auto}
+canvas{display:block;background:#0b0908;border:1px solid var(--edge);border-radius:3px;
+ image-rendering:pixelated;touch-action:none}
+#grid{cursor:crosshair}
+.msg{min-height:1.3rem;font-size:.8rem;margin-top:.5rem}
+.msg.bad{color:#ff9d8f}
+.msg.ok{color:#9fe1cb}
+.hint{font-size:.74rem;color:#6d6252;margin-top:.5rem}
+</style>
+</head>
+<body>
+<h1>Prefab editor</h1>
+<p class="sub">Draws the same text format <code>ocd-core/prefab.rs</code> parses. Paint, export, drop the file in <code>ocd-core/prefabs/</code>.</p>
+
+<div class="wrap">
+  <div class="panel">
+    <div class="row">
+      <div><label for="w">Width</label><input id="w" type="number" min="3" max="60" value="11"></div>
+      <div><label for="h">Height</label><input id="h" type="number" min="3" max="60" value="9"></div>
+      <button id="resize">Resize</button>
+      <button id="frame">Wall border</button>
+      <button id="clear">Clear</button>
+    </div>
+    <div class="brushes" id="brushes"></div>
+    <canvas id="grid"></canvas>
+    <p class="hint">Left button paints, right button erases to floor. Number keys pick a brush.</p>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <div style="flex:1"><label for="name">Name</label><input id="name" value="chandelier" style="width:100%"></div>
+      <div><label for="kind">Kind</label><select id="kind"><option value="arena">arena</option><option value="room">room</option></select></div>
+    </div>
+    <label for="out">Prefab text</label>
+    <textarea id="out" spellcheck="false"></textarea>
+    <div class="row" style="margin:.6rem 0 0">
+      <button class="primary" id="copy">Copy</button>
+      <button id="download">Download .map</button>
+      <button id="load">Load from text</button>
+    </div>
+    <p class="msg" id="msg"></p>
+  </div>
+
+  <div class="panel">
+    <label>Isometric preview</label>
+    <canvas id="iso"></canvas>
+    <p class="hint">Same projection as the game, tilt 0.66.</p>
+  </div>
+</div>
+
+<script>
+const GLYPHS = [
+  { g: '.', name: 'Floor',    fill: '#7a6a5b' },
+  { g: '#', name: 'Wall',     fill: '#6a5c4e' },
+  { g: ',', name: 'Rubble',   fill: '#4e4136' },
+  { g: '*', name: 'Brazier',  fill: '#8a6a45' },
+  { g: '+', name: 'Door',     fill: '#3f6b58' },
+  { g: '@', name: 'Player',   fill: '#5580c0' },
+  { g: 'W', name: 'Warden',   fill: '#c9402b' },
+  { g: 'w', name: 'Wretch',   fill: '#8c2b24' },
+];
+const CELL = 26;
+const byGlyph = Object.fromEntries(GLYPHS.map(b => [b.g, b]));
+
+let W = 11, H = 9, brush = '#';
+let cells = [];
+
+function reset(w, h, fill = '.') {
+  W = w; H = h;
+  cells = Array.from({ length: w * h }, () => fill);
+}
+
+function frame() {
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++)
+      if (x === 0 || y === 0 || x === W - 1 || y === H - 1) cells[y * W + x] = '#';
+}
+
+// --- brushes ---------------------------------------------------------------
+const brushBox = document.getElementById('brushes');
+GLYPHS.forEach((b, i) => {
+  const el = document.createElement('button');
+  el.className = 'brush';
+  el.dataset.g = b.g;
+  el.innerHTML = `<i class="sw" style="background:${b.fill}"></i>${b.name}
+    <span class="key">${i + 1}</span>`;
+  el.addEventListener('click', () => setBrush(b.g));
+  brushBox.appendChild(el);
+});
+function setBrush(g) {
+  brush = g;
+  [...brushBox.children].forEach(el => el.classList.toggle('on', el.dataset.g === g));
+}
+window.addEventListener('keydown', e => {
+  const i = Number(e.key) - 1;
+  if (GLYPHS[i]) setBrush(GLYPHS[i].g);
+});
+
+// --- grid ------------------------------------------------------------------
+const grid = document.getElementById('grid');
+const gx = grid.getContext('2d');
+
+function drawGrid() {
+  grid.width = W * CELL;
+  grid.height = H * CELL;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const g = cells[y * W + x];
+      const b = byGlyph[g] ?? byGlyph['.'];
+      // Markers sit on floor, so draw the floor first and the token on top.
+      gx.fillStyle = 'Wwd@+'.includes(g) ? '#7a6a5b' : b.fill;
+      gx.fillRect(x * CELL, y * CELL, CELL, CELL);
+      gx.strokeStyle = '#241e19';
+      gx.lineWidth = 1;
+      gx.strokeRect(x * CELL + .5, y * CELL + .5, CELL - 1, CELL - 1);
+      if ('@Ww+'.includes(g)) {
+        gx.fillStyle = b.fill;
+        gx.beginPath();
+        gx.arc(x * CELL + CELL / 2, y * CELL + CELL / 2, CELL * 0.28, 0, 7);
+        gx.fill();
+      }
+    }
+  }
+}
+
+function cellAt(ev) {
+  const r = grid.getBoundingClientRect();
+  const x = Math.floor((ev.clientX - r.left) / (r.width / W));
+  const y = Math.floor((ev.clientY - r.top) / (r.height / H));
+  return x >= 0 && y >= 0 && x < W && y < H ? y * W + x : -1;
+}
+
+let painting = 0;
+grid.addEventListener('contextmenu', e => e.preventDefault());
+grid.addEventListener('pointerdown', e => {
+  painting = e.button === 2 ? 2 : 1;
+  grid.setPointerCapture(e.pointerId);
+  paint(e);
+});
+grid.addEventListener('pointermove', e => { if (painting) paint(e); });
+window.addEventListener('pointerup', () => { painting = 0; });
+
+function paint(e) {
+  const i = cellAt(e);
+  if (i < 0) return;
+  const g = painting === 2 ? '.' : brush;
+  // Only one player start and one warden make sense; painting a second moves
+  // the first rather than leaving a prefab the loader would silently misread.
+  if ((g === '@' || g === 'W') && cells[i] !== g) {
+    cells = cells.map(c => (c === g ? '.' : c));
+  }
+  if (cells[i] === g) return;
+  cells[i] = g;
+  render();
+}
+
+// --- isometric preview -----------------------------------------------------
+const iso = document.getElementById('iso');
+const ix = iso.getContext('2d');
+const TW = 30, TILT = 0.66, TH = Math.round(TW * TILT), WALL = Math.round(52 * (1 - TILT));
+
+function drawIso() {
+  const bw = (W + H) * TW / 2 + TW;
+  const bh = (W + H) * TH / 2 + WALL + TH * 2;
+  iso.width = bw; iso.height = bh;
+  const ox = bw / 2, oy = WALL + TH;
+  const dia = (cx, cy) => { ix.beginPath();
+    ix.moveTo(cx, cy - TH / 2); ix.lineTo(cx + TW / 2, cy);
+    ix.lineTo(cx, cy + TH / 2); ix.lineTo(cx - TW / 2, cy); ix.closePath(); };
+
+  for (let s = 0; s < W + H; s++) {
+    for (let y = 0; y < H; y++) {
+      const x = s - y;
+      if (x < 0 || x >= W) continue;
+      const g = cells[y * W + x];
+      const cx = ox + (x - y) * TW / 2, cy = oy + (x + y) * TH / 2;
+      if (g === '#') {
+        const t = cy - WALL;
+        ix.fillStyle = '#2a241f';
+        ix.beginPath();
+        ix.moveTo(cx, t - TH / 2); ix.lineTo(cx + TW / 2, t);
+        ix.lineTo(cx + TW / 2, t + WALL); ix.lineTo(cx, t + WALL + TH / 2);
+        ix.lineTo(cx - TW / 2, t + WALL); ix.lineTo(cx - TW / 2, t);
+        ix.closePath(); ix.fill();
+        ix.fillStyle = '#6a5c4e'; dia(cx, t); ix.fill();
+        ix.strokeStyle = '#1d1815'; ix.stroke();
+      } else {
+        const marker = '@Ww+'.includes(g);
+        ix.fillStyle = marker ? '#7a6a5b' : (byGlyph[g] ?? byGlyph['.']).fill;
+        dia(cx, cy); ix.fill();
+        ix.strokeStyle = '#241e19'; ix.stroke();
+        if (marker) {
+          ix.fillStyle = byGlyph[g].fill;
+          ix.beginPath(); ix.arc(cx, cy - TH * 0.3, TW * 0.19, 0, 7); ix.fill();
+        }
+        if (g === '*') {
+          ix.fillStyle = '#ff8a34';
+          ix.beginPath(); ix.arc(cx, cy - 2, TW * 0.11, 0, 7); ix.fill();
+        }
+      }
+    }
+  }
+}
+
+// --- prefab text -----------------------------------------------------------
+const out = document.getElementById('out');
+const msg = document.getElementById('msg');
+
+function toText() {
+  let s = `name: ${document.getElementById('name').value.trim() || 'untitled'}\n`;
+  s += `kind: ${document.getElementById('kind').value}\n---\n`;
+  for (let y = 0; y < H; y++) s += cells.slice(y * W, y * W + W).join('') + '\n';
+  return s;
+}
+
+/** Mirrors the checks in prefab.rs, so the editor cannot export a file the
+ *  engine will reject at startup. */
+function validate() {
+  const problems = [];
+  if (!cells.includes('+')) problems.push('no + door: nothing can connect to this room');
+  if (document.getElementById('kind').value === 'arena') {
+    const wardens = cells.filter(c => c === 'W').length;
+    if (wardens !== 1) problems.push(`an arena needs exactly one warden (found ${wardens})`);
+  }
+  cells.forEach((c, i) => {
+    if (c !== '+') return;
+    const x = i % W, y = (i / W) | 0;
+    if (x !== 0 && y !== 0 && x !== W - 1 && y !== H - 1)
+      problems.push(`door at ${x},${y} is not on the edge`);
+  });
+  return problems;
+}
+
+function render() {
+  drawGrid();
+  drawIso();
+  out.value = toText();
+  const problems = validate();
+  msg.className = 'msg ' + (problems.length ? 'bad' : 'ok');
+  msg.textContent = problems.length ? problems[0] : 'valid prefab';
+}
+
+// --- controls --------------------------------------------------------------
+document.getElementById('resize').addEventListener('click', () => {
+  const w = Math.max(3, Math.min(60, +document.getElementById('w').value));
+  const h = Math.max(3, Math.min(60, +document.getElementById('h').value));
+  const old = cells, ow = W, oh = H;
+  reset(w, h);
+  for (let y = 0; y < Math.min(h, oh); y++)
+    for (let x = 0; x < Math.min(w, ow); x++) cells[y * w + x] = old[y * ow + x];
+  render();
+});
+document.getElementById('frame').addEventListener('click', () => { frame(); render(); });
+document.getElementById('clear').addEventListener('click', () => { reset(W, H); render(); });
+document.getElementById('name').addEventListener('input', render);
+document.getElementById('kind').addEventListener('change', render);
+
+document.getElementById('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(out.value); msg.className = 'msg ok'; msg.textContent = 'copied'; }
+  catch { out.select(); msg.className = 'msg bad'; msg.textContent = 'clipboard blocked — text selected, copy manually'; }
+});
+
+document.getElementById('download').addEventListener('click', () => {
+  const name = (document.getElementById('name').value.trim() || 'untitled') + '.map';
+  const url = URL.createObjectURL(new Blob([out.value], { type: 'text/plain' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById('load').addEventListener('click', () => {
+  const text = out.value;
+  const cut = text.indexOf('\n---');
+  if (cut < 0) { msg.className = 'msg bad'; msg.textContent = 'missing the --- separator'; return; }
+  const head = text.slice(0, cut);
+  const rows = text.slice(cut + 4).split('\n').map(r => r.replace(/\s+$/, '')).filter(Boolean);
+  if (!rows.length) { msg.className = 'msg bad'; msg.textContent = 'the grid is empty'; return; }
+  const w = [...rows[0]].length;
+  const bad = rows.findIndex(r => [...r].length !== w);
+  if (bad >= 0) { msg.className = 'msg bad'; msg.textContent = `row ${bad} is ${[...rows[bad]].length} wide, expected ${w}`; return; }
+  const unknown = rows.join('').split('').find(c => !byGlyph[c]);
+  if (unknown) { msg.className = 'msg bad'; msg.textContent = `unknown glyph "${unknown}"`; return; }
+
+  reset(w, rows.length);
+  rows.forEach((r, y) => [...r].forEach((c, x) => { cells[y * w + x] = c; }));
+  const n = head.match(/name:\s*(.+)/); if (n) document.getElementById('name').value = n[1].trim();
+  const k = head.match(/kind:\s*(\w+)/); if (k) document.getElementById('kind').value = k[1].trim();
+  document.getElementById('w').value = w;
+  document.getElementById('h').value = rows.length;
+  render();
+});
+
+// --- boot: the shipped arena, so the editor opens on something real --------
+reset(11, 9);
+`#####+#####
+#*.......*#
+#....w....#
+#..#...#..#
+#....W....#
+#..#.,.#..#
+#....w....#
+#*.......*#
+#####+#####`.split('\n').forEach((r, y) => [...r].forEach((c, x) => { cells[y * 11 + x] = c; }));
+setBrush('#');
+render();
+</script>
+</body>
+</html>

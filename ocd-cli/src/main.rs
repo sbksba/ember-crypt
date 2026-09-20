@@ -3,12 +3,16 @@
 //! `replay` rebuilds a run faithfully.
 //!
 //! ```text
-//! cargo run -p ocd-cli -- --seed 42
-//! cargo run -p ocd-cli -- --bench 500
+//! cargo run -p ocd-cli -- --seed 42          play a run, with fog
+//! cargo run -p ocd-cli -- --map --seed 42    print the whole dungeon
+//! cargo run -p ocd-cli -- --survey 500       scan seeds for broken output
+//! cargo run -p ocd-cli -- --bench 500        balance, two bots
+//! cargo run -p ocd-cli -- --check-prefab ocd-core/prefabs/chandelier.map
 //! ```
 
 use ocd_core::event::Phase;
 use ocd_core::rules::{legal_actions, reach};
+use ocd_core::prefab;
 use ocd_core::state::{Kind, Tile};
 use ocd_core::{apply, new_game, replay, Action, Event, Pos, SpellId, State};
 
@@ -287,6 +291,109 @@ fn play_one(seed: u64, verbose: bool, choose: fn(&State) -> Action) -> (bool, u3
     (s.victory.unwrap_or(false), s.turn, log)
 }
 
+/// The whole dungeon, fog ignored. This is the authoring view: `--map` is what
+/// you stare at while tuning the generator.
+fn render_full(s: &State) -> String {
+    let (w, h) = s.dimensions();
+    let mut out = String::new();
+    for y in 0..h {
+        for x in 0..w {
+            let p = Pos::new(x, y);
+            out.push(match s.entity_at(p).map(|e| e.kind) {
+                Some(Kind::Player) => '@',
+                Some(Kind::Wretch) => 'w',
+                Some(Kind::Warden) => 'W',
+                None if s.in_arena(p) && s.tile(p) == Tile::Floor => '_',
+                None => match s.tile(p) {
+                    Tile::Wall => '#',
+                    Tile::Rubble => ',',
+                    Tile::Brazier => '*',
+                    Tile::Floor => '.',
+                },
+            });
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// Walking distance from the player's start to the arena. `None` means the
+/// dungeon is broken, which is the one thing a survey must never miss.
+///
+/// Measured to the nearest arena tile, not to its centre: path-finding refuses
+/// to enter an occupied tile, and the centre is exactly where the warden
+/// stands. Aiming at the centre reported every dungeon as unreachable.
+fn approach_length(s: &State) -> Option<u32> {
+    let dims = s.dims;
+    let flow = reach(s, s.player().pos, 100_000);
+    s.arena
+        .iter()
+        .filter(|p| dims.contains(*p))
+        .filter_map(|p| flow[dims.index(p)].map(|(cost, _)| cost))
+        .min()
+}
+
+/// Scans seeds and reports the shape of what the generator produces. Averages
+/// hide the bad cases, so the extremes are printed too — a dungeon three tiles
+/// long is as broken as one that never connects.
+fn survey(n: u64) {
+    let mut lengths = Vec::new();
+    let mut floors = Vec::new();
+    let mut broken = Vec::new();
+    for seed in 0..n {
+        let s = new_game(seed);
+        floors.push(s.dims.iter().filter(|p| s.tile(*p).walkable()).count() as u32);
+        match approach_length(&s) {
+            Some(d) => lengths.push((d, seed)),
+            None => broken.push(seed),
+        }
+    }
+    lengths.sort_unstable();
+    let avg = |v: &[u32]| v.iter().map(|x| *x as f64).sum::<f64>() / v.len() as f64;
+
+    println!("{} seeds surveyed", n);
+    println!("  unreachable arena : {}", broken.len());
+    if !broken.is_empty() {
+        println!("    seeds: {:?}", &broken[..broken.len().min(10)]);
+    }
+    println!(
+        "  approach length   : min {} / median {} / max {} (avg {:.1})",
+        lengths[0].0,
+        lengths[lengths.len() / 2].0,
+        lengths[lengths.len() - 1].0,
+        avg(&lengths.iter().map(|(d, _)| *d).collect::<Vec<_>>())
+    );
+    println!("    shortest seed {} , longest seed {}", lengths[0].1, lengths[lengths.len() - 1].1);
+    println!("  walkable tiles    : avg {:.0} of {}", avg(&floors), new_game(0).dims.len());
+}
+
+fn check_prefab(path: &str) {
+    let src = match std::fs::read_to_string(path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("cannot read {}: {}", path, e);
+            std::process::exit(2);
+        }
+    };
+    match prefab::parse(&src) {
+        Ok(p) => {
+            println!(
+                "{}: {:?}, {}x{}, {} markers",
+                p.name,
+                p.kind,
+                p.w,
+                p.h,
+                p.markers.len()
+            );
+            print!("{}", prefab::render(&p));
+        }
+        Err(e) => {
+            eprintln!("{}: {}", path, e);
+            std::process::exit(1);
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let arg = |name: &str| -> Option<u64> {
@@ -295,6 +402,34 @@ fn main() {
             .and_then(|i| args.get(i + 1))
             .and_then(|v| v.parse().ok())
     };
+
+    if let Some(i) = args.iter().position(|a| a == "--check-prefab") {
+        match args.get(i + 1) {
+            Some(path) => check_prefab(path),
+            None => eprintln!("--check-prefab needs a path"),
+        }
+        return;
+    }
+
+    if let Some(n) = arg("--survey") {
+        survey(n);
+        return;
+    }
+
+    if args.iter().any(|a| a == "--map") {
+        let seed = arg("--seed").unwrap_or(42);
+        let s = new_game(seed);
+        println!("seed {}", seed);
+        print!("{}", render_full(&s));
+        println!(
+            "{}x{}, approach {} tiles, {} enemies",
+            s.dims.w,
+            s.dims.h,
+            approach_length(&s).map(|d| d.to_string()).unwrap_or("UNREACHABLE".into()),
+            s.enemies_alive()
+        );
+        return;
+    }
 
     if let Some(n) = arg("--bench") {
         for (name, choose) in [
