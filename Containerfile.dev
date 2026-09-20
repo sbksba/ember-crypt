@@ -1,0 +1,28 @@
+# Development image: the whole Rust -> wasm toolchain, so nothing has to be
+# installed on the host. Used by the Makefile for `cargo test` and `wasm-pack`.
+#
+#   podman build -f Containerfile.dev -t ember-crypt-dev .
+
+FROM docker.io/library/rust:1-slim-bookworm
+
+# `lld` speeds wasm linking noticeably; `pkg-config` and `libssl` are needed by
+# tools that build from source off crates.io.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      pkg-config libssl-dev ca-certificates curl lld \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN rustup target add wasm32-unknown-unknown \
+    && rustup component add clippy rustfmt
+
+# wasm-pack drives wasm-bindgen and wasm-opt, and emits the `--target web`
+# package that web/js/main.js imports directly.
+RUN cargo install wasm-pack --locked
+
+# The caches are mounted as volumes by the Makefile; we only pin the locations.
+# No global RUSTFLAGS here: forcing a linker would break the wasm32 target,
+# which already uses rust-lld.
+ENV CARGO_HOME=/usr/local/cargo \
+    CARGO_TARGET_DIR=/src/target
+
+WORKDIR /src
+CMD ["bash"]
