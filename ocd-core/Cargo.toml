@@ -1,0 +1,13 @@
+[package]
+name = "ocd-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure, I/O-free rules engine for The Ember Crypt"
+
+[dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
+
+[features]
+default = []
+serde = ["dep:serde"]
