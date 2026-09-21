@@ -62,6 +62,7 @@ help:
 	@echo "  make survey [N=500]  scan seeds for unreachable or stunted dungeons"
 	@echo "  make prefabs         validate every file in ocd-core/prefabs"
 	@echo "  make editor          serve the prefab editor on :$(EDITOR_PORT)"
+	@echo "  make xcheck          check the editor still agrees with the engine"
 	@echo "  make validate MAP=   parse and check a community map"
 	@echo "  make play-map MAP=   watch a bot play one"
 	@echo "  make share MAP=      print a share link for one"
@@ -113,6 +114,13 @@ prefabs: $(TOOLCHAIN)
 	  $(RUN) cargo run --quiet --release -p ocd-cli -- --check-prefab "$$f" >/dev/null || exit 1; \
 	done
 	@echo "all prefabs valid"
+
+# The editor re-implements validation and share links in JavaScript. This holds
+# it to tools/xcheck/expected.tsv, the same contract the Rust test uses, so the
+# editor can never export a dungeon the game would refuse. Runs on the host:
+# the dev image carries no Node.
+xcheck:
+	node tools/xcheck/check_editor.js
 
 # Plain HTML with no build step, so file:// works too — this just avoids
 # clipboard and download restrictions some browsers put on local files.

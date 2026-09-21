@@ -43,28 +43,34 @@ canvas{display:block;background:#0b0908;border:1px solid var(--edge);border-radi
 <div class="wrap">
   <div class="panel">
     <div class="row">
-      <div><label for="w">Width</label><input id="w" type="number" min="3" max="60" value="11"></div>
+      <div><label for="w">Width</label><input id="w" type="number" min="3" max="80" value="11"></div>
       <div><label for="h">Height</label><input id="h" type="number" min="3" max="60" value="9"></div>
       <button id="resize">Resize</button>
       <button id="frame">Wall border</button>
       <button id="clear">Clear</button>
+      <button id="template">New dungeon</button>
     </div>
     <div class="brushes" id="brushes"></div>
     <canvas id="grid"></canvas>
-    <p class="hint">Left button paints, right button erases to floor. Number keys pick a brush.</p>
+    <p class="hint">Left button paints, right button erases to floor. Keys 1–9 pick a brush.</p>
   </div>
 
   <div class="panel">
     <div class="row">
       <div style="flex:1"><label for="name">Name</label><input id="name" value="chandelier" style="width:100%"></div>
-      <div><label for="kind">Kind</label><select id="kind"><option value="arena">arena</option><option value="room">room</option></select></div>
+      <div><label for="kind">Kind</label><select id="kind"><option value="dungeon">dungeon</option><option value="arena">arena</option><option value="room">room</option></select></div>
     </div>
     <label for="out">Prefab text</label>
     <textarea id="out" spellcheck="false"></textarea>
     <div class="row" style="margin:.6rem 0 0">
-      <button class="primary" id="copy">Copy</button>
+      <button id="copy">Copy text</button>
       <button id="download">Download .map</button>
       <button id="load">Load from text</button>
+    </div>
+    <div class="row" style="margin:.8rem 0 0">
+      <div style="flex:1"><label for="game">Game address</label>
+        <input id="game" value="http://localhost:8080/" style="width:100%"></div>
+      <button class="primary" id="share">Copy share link</button>
     </div>
     <p class="msg" id="msg"></p>
   </div>
@@ -86,6 +92,7 @@ const GLYPHS = [
   { g: '@', name: 'Player',   fill: '#5580c0' },
   { g: 'W', name: 'Warden',   fill: '#c9402b' },
   { g: 'w', name: 'Wretch',   fill: '#8c2b24' },
+  { g: '=', name: 'Arena',    fill: '#6b4a34' },
 ];
 const CELL = 26;
 const byGlyph = Object.fromEntries(GLYPHS.map(b => [b.g, b]));
@@ -241,22 +248,67 @@ function toText() {
   return s;
 }
 
-/** Mirrors the checks in prefab.rs, so the editor cannot export a file the
- *  engine will reject at startup. */
+/** Mirrors `prefab::parse` and `prefab::validate`, rule for rule, so the
+ *  editor cannot export a file the engine would reject. If you change one side,
+ *  change the other: `tests/prefab.rs` pins the engine's behaviour. */
 function validate() {
+  const kind = document.getElementById('kind').value;
+  const count = g => cells.filter(c => c === g).length;
   const problems = [];
-  if (!cells.includes('+')) problems.push('no + door: nothing can connect to this room');
-  if (document.getElementById('kind').value === 'arena') {
-    const wardens = cells.filter(c => c === 'W').length;
-    if (wardens !== 1) problems.push(`an arena needs exactly one warden (found ${wardens})`);
+
+  if (kind !== 'dungeon') {
+    if (!cells.includes('+')) problems.push('no + door, so nothing can connect to it');
+    cells.forEach((c, i) => {
+      if (c !== '+') return;
+      const x = i % W, y = (i / W) | 0;
+      if (x !== 0 && y !== 0 && x !== W - 1 && y !== H - 1)
+        problems.push(`the door at ${x},${y} is not on the edge`);
+    });
   }
-  cells.forEach((c, i) => {
-    if (c !== '+') return;
-    const x = i % W, y = (i / W) | 0;
-    if (x !== 0 && y !== 0 && x !== W - 1 && y !== H - 1)
-      problems.push(`door at ${x},${y} is not on the edge`);
-  });
+
+  if (kind !== 'room' && count('W') !== 1)
+    problems.push(`${count('W')} wardens, expected exactly one`);
+
+  if (kind === 'dungeon') {
+    const starts = count('@');
+    if (starts === 0) problems.push('no @ player start');
+    if (starts > 1) problems.push(`${starts} player starts, expected one`);
+    if (!cells.includes('=')) problems.push('no = tiles marking the boss arena');
+    const s = cells.indexOf('@'), w = cells.indexOf('W');
+    if (s >= 0 && w >= 0 && !reachable(s, w))
+      problems.push('the warden cannot be walked to from the start');
+  }
   return problems;
+}
+
+/** Flood fill through anything that is not a wall — the one mistake you cannot
+ *  see by looking at the drawing. */
+function reachable(from, to) {
+  const seen = new Uint8Array(W * H);
+  const stack = [from];
+  seen[from] = 1;
+  while (stack.length) {
+    const i = stack.pop();
+    if (i === to) return true;
+    const x = i % W, y = (i / W) | 0;
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const n = ny * W + nx;
+      if (!seen[n] && cells[n] !== '#') { seen[n] = 1; stack.push(n); }
+    }
+  }
+  return false;
+}
+
+/** Same encoding as `ocd-core/src/share.rs`: URL-safe base64 of the UTF-8 text,
+ *  no padding. The game decodes `?map=` with that module, so the two must agree
+ *  byte for byte. */
+function shareCode(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 function render() {
@@ -270,7 +322,7 @@ function render() {
 
 // --- controls --------------------------------------------------------------
 document.getElementById('resize').addEventListener('click', () => {
-  const w = Math.max(3, Math.min(60, +document.getElementById('w').value));
+  const w = Math.max(3, Math.min(80, +document.getElementById('w').value));
   const h = Math.max(3, Math.min(60, +document.getElementById('h').value));
   const old = cells, ow = W, oh = H;
   reset(w, h);
@@ -286,6 +338,48 @@ document.getElementById('kind').addEventListener('change', render);
 document.getElementById('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(out.value); msg.className = 'msg ok'; msg.textContent = 'copied'; }
   catch { out.select(); msg.className = 'msg bad'; msg.textContent = 'clipboard blocked — text selected, copy manually'; }
+});
+
+document.getElementById('share').addEventListener('click', async () => {
+  const problems = validate();
+  if (problems.length) {
+    msg.className = 'msg bad';
+    msg.textContent = 'fix this before sharing: ' + problems[0];
+    return;
+  }
+  const base = document.getElementById('game').value.trim().replace(/[?#].*$/, '');
+  const link = base + (base.includes('?') ? '&' : '?') + 'map=' + shareCode(out.value);
+  try {
+    await navigator.clipboard.writeText(link);
+    msg.className = 'msg ok';
+    msg.textContent = `share link copied (${link.length} characters)`;
+  } catch {
+    out.value = link;
+    out.select();
+    msg.className = 'msg bad';
+    msg.textContent = 'clipboard blocked — link placed in the text box, copy it by hand';
+  }
+});
+
+const DUNGEON_TEMPLATE = `#########################
+#.......#...............#
+#..@....#...=========...#
+#.......#...=..w....=...#
+#.......+...=...W...=...#
+#.......#...=.......=...#
+#..w....#...=========...#
+#.......#...............#
+#########################`;
+
+document.getElementById('template').addEventListener('click', () => {
+  const rows = DUNGEON_TEMPLATE.split('\n');
+  reset([...rows[0]].length, rows.length);
+  rows.forEach((r, y) => [...r].forEach((c, x) => { cells[y * W + x] = c; }));
+  document.getElementById('name').value = 'my-dungeon';
+  document.getElementById('kind').value = 'dungeon';
+  document.getElementById('w').value = W;
+  document.getElementById('h').value = H;
+  render();
 });
 
 document.getElementById('download').addEventListener('click', () => {
@@ -330,6 +424,7 @@ reset(11, 9);
 #*.......*#
 #####+#####`.split('\n').forEach((r, y) => [...r].forEach((c, x) => { cells[y * 11 + x] = c; }));
 setBrush('#');
+document.getElementById('kind').value = 'arena';
 render();
 </script>
 </body>

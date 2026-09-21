@@ -166,3 +166,24 @@ it reaches anybody.
 
 Prefabs of kind `room` and `arena` get stamped into generated dungeons, so a
 good room is reused forever rather than played once.
+
+---
+
+## For maintainers: keeping the editor honest
+
+The editor re-implements validation and share-link encoding in JavaScript so it
+can react while you draw. If that copy ever drifted from the engine, the editor
+would export a dungeon the game then refuses — the worst outcome for someone who
+just spent an hour on it.
+
+`tools/xcheck/expected.tsv` is the contract, and both sides are held to it:
+
+```sh
+make xcheck                       # the editor, via Node
+cargo test -p ocd-core --test xcheck   # the engine
+```
+
+Changing a validation rule or a message means changing it in `prefab.rs`, in
+`editor.html` and in `expected.tsv` together. To add a case, append a block to
+`vectors.txt` (blocks are separated by a line reading `@@@`) and a matching line
+to `expected.tsv`.
