@@ -3,12 +3,12 @@
 //! in `ocd-core`.
 
 use ocd_core::event::Phase;
-use ocd_core::rules::{legal_actions, reachable_tiles};
-use ocd_core::state::{Entity, Tile};
-use ocd_core::{Dims, Rect};
 use ocd_core::prefab::{self, Kind as PrefabKind};
+use ocd_core::rules::{legal_actions, reachable_tiles};
 use ocd_core::share;
+use ocd_core::state::{Entity, Tile};
 use ocd_core::{apply, new_game, new_game_from, Action, Event, State};
+use ocd_core::{Dims, Rect};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 

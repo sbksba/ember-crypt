@@ -11,8 +11,8 @@
 
 use crate::event::Phase;
 use crate::fov;
-use crate::prefab::{self, Marker, Prefab};
 use crate::geom::{Dims, Pos, Rect};
+use crate::prefab::{self, Marker, Prefab};
 use crate::rng::Rng;
 use crate::state::{Entity, Kind, State, Tile, MAX_AP, PLAYER, SIGHT};
 
@@ -67,7 +67,9 @@ pub fn new_game_from(seed: u64, plan: &Prefab) -> Result<State, Vec<prefab::Issu
         .markers_of(Marker::PlayerStart)
         .next()
         .expect("validated dungeons have a start");
-    state.entities.push(Entity::new(PLAYER, Kind::Player, start));
+    state
+        .entities
+        .push(Entity::new(PLAYER, Kind::Player, start));
     state.next_id = PLAYER + 1;
 
     for w in plan.markers_of(Marker::Warden) {
@@ -202,7 +204,9 @@ pub fn new_game(seed: u64) -> State {
         .unwrap_or(&arena);
     let start = free_near(&state, start_room.center());
 
-    state.entities.push(Entity::new(PLAYER, Kind::Player, start));
+    state
+        .entities
+        .push(Entity::new(PLAYER, Kind::Player, start));
     state.next_id = PLAYER + 1;
 
     let at = |p: Pos| Pos::new(arena.x + p.x, arena.y + p.y);
@@ -280,7 +284,6 @@ fn carve_line(tiles: &mut [Tile], dims: Dims, a: Pos, b: Pos) {
         }
     }
 }
-
 
 /// Every position inside a prefab, in reading order.
 fn plan_iter(p: &Prefab) -> impl Iterator<Item = Pos> + '_ {

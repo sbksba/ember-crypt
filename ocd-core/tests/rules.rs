@@ -219,8 +219,15 @@ fn frost_nova_makes_an_enemy_lose_its_turn() {
     let hp_before = s2.player().hp;
     let (s3, ev) = apply(&s2, Action::EndTurn).unwrap();
     assert!(ev.iter().any(|e| matches!(e, Event::Blocked { .. })));
-    assert_eq!(s3.player().hp, hp_before, "the frozen minion did not strike");
-    assert!(!s3.get(wid).unwrap().slowed, "the freeze lasts one round only");
+    assert_eq!(
+        s3.player().hp,
+        hp_before,
+        "the frozen minion did not strike"
+    );
+    assert!(
+        !s3.get(wid).unwrap().slowed,
+        "the freeze lasts one round only"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -244,7 +251,11 @@ fn the_warden_telegraphs_its_lance_before_firing() {
 
     let (s3, ev3) = apply(&s2, Action::EndTurn).unwrap();
     assert!(ev3.iter().any(|e| matches!(e, Event::LanceFired { .. })));
-    assert_eq!(s3.player().hp, Kind::Player.max_hp() - 4, "the lance deals 4");
+    assert_eq!(
+        s3.player().hp,
+        Kind::Player.max_hp() - 4,
+        "the lance deals 4"
+    );
     assert!(s3.danger_tiles().is_empty(), "the telegraph is consumed");
 }
 
@@ -314,7 +325,8 @@ fn every_legal_action_is_actually_applicable() {
             let actions = legal_actions(&s);
             assert!(!actions.is_empty());
             for a in &actions {
-                apply(&s, *a).unwrap_or_else(|e| panic!("seed {}: {:?} rejected: {:?}", seed, a, e));
+                apply(&s, *a)
+                    .unwrap_or_else(|e| panic!("seed {}: {:?} rejected: {:?}", seed, a, e));
             }
             let pick = *actions.last().unwrap();
             s = apply(&s, pick).unwrap().0;
@@ -357,7 +369,11 @@ fn a_full_run_always_terminates() {
         rounds += 1;
     }
     assert_eq!(s.victory, Some(false));
-    assert!(rounds < 60, "the arena resolves quickly ({} rounds)", rounds);
+    assert!(
+        rounds < 60,
+        "the arena resolves quickly ({} rounds)",
+        rounds
+    );
 }
 
 #[test]
@@ -404,11 +420,25 @@ fn every_generated_dungeon_is_connected_and_winnable_in_principle() {
         let start = player(&s);
         let reachable = flood(&s, start);
 
-        assert!(s.tile(start).walkable(), "seed {}: start inside a wall", seed);
-        assert!(!s.in_arena(start), "seed {}: player starts in the arena", seed);
+        assert!(
+            s.tile(start).walkable(),
+            "seed {}: start inside a wall",
+            seed
+        );
+        assert!(
+            !s.in_arena(start),
+            "seed {}: player starts in the arena",
+            seed
+        );
 
-        let boss = s.boss().unwrap_or_else(|| panic!("seed {}: no warden", seed));
-        assert!(s.in_arena(boss.pos), "seed {}: warden outside the arena", seed);
+        let boss = s
+            .boss()
+            .unwrap_or_else(|| panic!("seed {}: no warden", seed));
+        assert!(
+            s.in_arena(boss.pos),
+            "seed {}: warden outside the arena",
+            seed
+        );
         assert!(
             reachable.contains(&boss.pos),
             "seed {}: warden unreachable from the start",
@@ -424,7 +454,12 @@ fn every_generated_dungeon_is_connected_and_winnable_in_principle() {
             );
         }
         let occupied: HashSet<Pos> = s.entities.iter().map(|e| e.pos).collect();
-        assert_eq!(occupied.len(), s.entities.len(), "seed {}: stacked creatures", seed);
+        assert_eq!(
+            occupied.len(),
+            s.entities.len(),
+            "seed {}: stacked creatures",
+            seed
+        );
     }
 }
 

@@ -20,12 +20,7 @@ pub fn encode(src: &str) -> String {
             *chunk.get(2).unwrap_or(&0),
         ];
         let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
-        let digits = [
-            (n >> 18) & 63,
-            (n >> 12) & 63,
-            (n >> 6) & 63,
-            n & 63,
-        ];
+        let digits = [(n >> 18) & 63, (n >> 12) & 63, (n >> 6) & 63, n & 63];
         for (i, d) in digits.iter().enumerate() {
             if i <= chunk.len() {
                 out.push(ALPHABET[*d as usize] as char);

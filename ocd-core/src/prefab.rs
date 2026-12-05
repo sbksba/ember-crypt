@@ -84,10 +84,21 @@ pub enum PrefabError {
     Empty,
     /// Rows of different widths. The most common authoring slip, and silent if
     /// the grid were padded instead of rejected.
-    RaggedRow { row: usize, width: usize, expected: usize },
-    UnknownGlyph { row: usize, col: usize, glyph: char },
+    RaggedRow {
+        row: usize,
+        width: usize,
+        expected: usize,
+    },
+    UnknownGlyph {
+        row: usize,
+        col: usize,
+        glyph: char,
+    },
     NoDoor,
-    TooLarge { w: i32, h: i32 },
+    TooLarge {
+        w: i32,
+        h: i32,
+    },
 }
 
 impl core::fmt::Display for PrefabError {
@@ -97,7 +108,11 @@ impl core::fmt::Display for PrefabError {
             PrefabError::MissingName => write!(f, "missing a name: line"),
             PrefabError::UnknownKind(k) => write!(f, "unknown kind: {k}"),
             PrefabError::Empty => write!(f, "the grid is empty"),
-            PrefabError::RaggedRow { row, width, expected } => {
+            PrefabError::RaggedRow {
+                row,
+                width,
+                expected,
+            } => {
                 write!(f, "row {row} is {width} wide, expected {expected}")
             }
             PrefabError::UnknownGlyph { row, col, glyph } => {
@@ -130,7 +145,9 @@ impl Prefab {
 }
 
 pub fn parse(src: &str) -> Result<Prefab, PrefabError> {
-    let (head, body) = src.split_once("\n---").ok_or(PrefabError::MissingSeparator)?;
+    let (head, body) = src
+        .split_once("\n---")
+        .ok_or(PrefabError::MissingSeparator)?;
 
     let mut name = None;
     let mut kind = Kind::Room;

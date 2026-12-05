@@ -14,8 +14,8 @@
 //! ```
 
 use ocd_core::event::Phase;
-use ocd_core::rules::{legal_actions, reach};
 use ocd_core::prefab::{self, Kind as PrefabKind};
+use ocd_core::rules::{legal_actions, reach};
 use ocd_core::share;
 use ocd_core::state::{Kind, Tile};
 use ocd_core::{apply, new_game, new_game_from, replay, Action, Event, Pos, SpellId, State};
@@ -59,7 +59,10 @@ fn render(s: &State) -> String {
         p.max_hp,
         s.ap,
         s.ember,
-        s.entities.iter().filter(|e| e.alive() && e.kind.is_enemy() && e.awake).count(),
+        s.entities
+            .iter()
+            .filter(|e| e.alive() && e.kind.is_enemy() && e.awake)
+            .count(),
         match s.arena_entered {
             Some(t) => format!("entered round {}", t),
             None => "not reached".into(),
@@ -87,13 +90,13 @@ fn step_to_arena(s: &State, actions: &[Action], danger: &[Pos]) -> Option<Action
     let flow = flow_to_arena(s);
     let dims = s.dimensions();
     let idx = |p: Pos| (p.y * dims.0 + p.x) as usize;
-    let here = flow[idx(s.player().pos)].map(|(c, _)| c).unwrap_or(u32::MAX);
+    let here = flow[idx(s.player().pos)]
+        .map(|(c, _)| c)
+        .unwrap_or(u32::MAX);
     actions
         .iter()
         .filter_map(|a| match a {
-            Action::MoveTo { to } if !danger.contains(to) => {
-                flow[idx(*to)].map(|(c, _)| (c, *a))
-            }
+            Action::MoveTo { to } if !danger.contains(to) => flow[idx(*to)].map(|(c, _)| (c, *a)),
             _ => None,
         })
         .filter(|(c, _)| *c < here)
@@ -119,7 +122,11 @@ fn greedy_choice(s: &State) -> Action {
     }
     // Only creatures in sight count as targets; otherwise the bot would home in
     // on a sleeper three rooms away through solid rock.
-    if let Some(goal) = s.visible_enemies().min_by_key(|e| e.pos.manhattan(ppos)).map(|e| e.pos) {
+    if let Some(goal) = s
+        .visible_enemies()
+        .min_by_key(|e| e.pos.manhattan(ppos))
+        .map(|e| e.pos)
+    {
         let best = actions
             .iter()
             .filter_map(|a| match a {
@@ -252,7 +259,11 @@ fn play_one(seed: u64, verbose: bool, choose: fn(&State) -> Action) -> (bool, u3
     play_from(new_game(seed), verbose, choose)
 }
 
-fn play_from(start: State, verbose: bool, choose: fn(&State) -> Action) -> (bool, u32, Vec<Action>) {
+fn play_from(
+    start: State,
+    verbose: bool,
+    choose: fn(&State) -> Action,
+) -> (bool, u32, Vec<Action>) {
     let mut s = start;
     let mut log = Vec::new();
     let mut guard = 0;
@@ -371,8 +382,16 @@ fn survey(n: u64) {
         lengths[lengths.len() - 1].0,
         avg(&lengths.iter().map(|(d, _)| *d).collect::<Vec<_>>())
     );
-    println!("    shortest seed {} , longest seed {}", lengths[0].1, lengths[lengths.len() - 1].1);
-    println!("  walkable tiles    : avg {:.0} of {}", avg(&floors), new_game(0).dims.len());
+    println!(
+        "    shortest seed {} , longest seed {}",
+        lengths[0].1,
+        lengths[lengths.len() - 1].1
+    );
+    println!(
+        "  walkable tiles    : avg {:.0} of {}",
+        avg(&floors),
+        new_game(0).dims.len()
+    );
 }
 
 fn read(path: &str) -> String {
@@ -392,7 +411,14 @@ fn validate_map(path: &str) -> prefab::Prefab {
         std::process::exit(1);
     });
     let issues = prefab::validate(&p);
-    println!("{}: {:?}, {}x{}, fingerprint {:016x}", p.name, p.kind, p.w, p.h, prefab::fingerprint(&src));
+    println!(
+        "{}: {:?}, {}x{}, fingerprint {:016x}",
+        p.name,
+        p.kind,
+        p.w,
+        p.h,
+        prefab::fingerprint(&src)
+    );
     if issues.is_empty() {
         println!("  valid");
     } else {
@@ -412,7 +438,10 @@ fn share_link(path: &str) {
     match share::decode(&code) {
         Ok(back) if back == src => {}
         _ => {
-            eprintln!("{}: the share code does not round-trip, refusing to print it", path);
+            eprintln!(
+                "{}: the share code does not round-trip, refusing to print it",
+                path
+            );
             std::process::exit(1);
         }
     }
@@ -491,7 +520,11 @@ fn main() {
         println!("seed {}", seed);
         print!("{}", render_full(&s));
         let (won, rounds, _) = play_from(s, true, cautious_choice);
-        println!("{} in {} rounds", if won { "VICTORY" } else { "DEFEAT" }, rounds);
+        println!(
+            "{} in {} rounds",
+            if won { "VICTORY" } else { "DEFEAT" },
+            rounds
+        );
         return;
     }
 
@@ -517,7 +550,9 @@ fn main() {
             "{}x{}, approach {} tiles, {} enemies",
             s.dims.w,
             s.dims.h,
-            approach_length(&s).map(|d| d.to_string()).unwrap_or("UNREACHABLE".into()),
+            approach_length(&s)
+                .map(|d| d.to_string())
+                .unwrap_or("UNREACHABLE".into()),
             s.enemies_alive()
         );
         return;

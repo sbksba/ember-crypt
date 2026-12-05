@@ -18,7 +18,10 @@ fn a_prefab_parses_into_tiles_and_markers() {
     assert_eq!(p.tile(Pos::new(3, 1)), Tile::Floor);
     assert_eq!(p.tile(Pos::new(2, 0)), Tile::Floor);
 
-    assert_eq!(p.markers_of(Marker::PlayerStart).next(), Some(Pos::new(3, 1)));
+    assert_eq!(
+        p.markers_of(Marker::PlayerStart).next(),
+        Some(Pos::new(3, 1))
+    );
     assert_eq!(p.markers_of(Marker::Warden).next(), Some(Pos::new(3, 2)));
     assert_eq!(p.doors().collect::<Vec<_>>(), vec![Pos::new(2, 0)]);
 }
@@ -39,11 +42,19 @@ fn authoring_mistakes_are_rejected_rather_than_patched_up() {
     // produce a skewed room if the grid were padded instead.
     assert_eq!(
         prefab::parse("name: x\nkind: room\n---\n##+#\n###\n"),
-        Err(PrefabError::RaggedRow { row: 1, width: 3, expected: 4 })
+        Err(PrefabError::RaggedRow {
+            row: 1,
+            width: 3,
+            expected: 4
+        })
     );
     assert_eq!(
         prefab::parse("name: x\nkind: room\n---\n#+#\n#?#\n"),
-        Err(PrefabError::UnknownGlyph { row: 1, col: 1, glyph: '?' })
+        Err(PrefabError::UnknownGlyph {
+            row: 1,
+            col: 1,
+            glyph: '?'
+        })
     );
     assert_eq!(
         prefab::parse("kind: room\n---\n#+#\n"),
@@ -53,7 +64,10 @@ fn authoring_mistakes_are_rejected_rather_than_patched_up() {
         prefab::parse("name: x\nkind: cave\n---\n#+#\n"),
         Err(PrefabError::UnknownKind("cave".into()))
     );
-    assert_eq!(prefab::parse("name: x\n#+#\n"), Err(PrefabError::MissingSeparator));
+    assert_eq!(
+        prefab::parse("name: x\n#+#\n"),
+        Err(PrefabError::MissingSeparator)
+    );
     // A room with no door can never be joined to anything.
     assert_eq!(
         prefab::parse("name: x\nkind: room\n---\n###\n#.#\n###\n"),
@@ -95,12 +109,19 @@ const DUNGEON: &str = include_str!("../prefabs/example-dungeon.map");
 fn the_example_dungeon_validates_and_plays() {
     let p = prefab::parse(DUNGEON).unwrap();
     assert_eq!(p.kind, Kind::Dungeon);
-    assert!(prefab::validate(&p).is_empty(), "{:?}", prefab::validate(&p));
+    assert!(
+        prefab::validate(&p).is_empty(),
+        "{:?}",
+        prefab::validate(&p)
+    );
 
     let s = new_game_from(7, &p).expect("a validated dungeon builds");
     assert_eq!(s.dimensions(), (p.w, p.h));
     assert!(s.boss().is_some());
-    assert!(!s.in_arena(s.player().pos), "the player starts outside the arena");
+    assert!(
+        !s.in_arena(s.player().pos),
+        "the player starts outside the arena"
+    );
     assert!(s.is_visible(s.player().pos));
 }
 
@@ -143,7 +164,13 @@ fn oversized_maps_are_refused_at_parse_time() {
 
 #[test]
 fn a_share_code_round_trips() {
-    for src in [DUNGEON, "name: x\nkind: room\n---\n#+#\n#.#\n###\n", "a", "ab", "abc"] {
+    for src in [
+        DUNGEON,
+        "name: x\nkind: room\n---\n#+#\n#.#\n###\n",
+        "a",
+        "ab",
+        "abc",
+    ] {
         let code = share::encode(src);
         assert!(
             !code.contains('+') && !code.contains('/') && !code.contains('='),

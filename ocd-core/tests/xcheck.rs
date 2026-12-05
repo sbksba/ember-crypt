@@ -51,8 +51,16 @@ fn the_engine_matches_the_shared_contract() {
             .get(label)
             .unwrap_or_else(|| panic!("{label}: missing from expected.tsv"));
         assert_eq!(&verdict(text), v, "{label}: validation verdict changed");
-        assert_eq!(&share::encode(text), code, "{label}: share encoding changed");
+        assert_eq!(
+            &share::encode(text),
+            code,
+            "{label}: share encoding changed"
+        );
         checked += 1;
     }
-    assert_eq!(checked, want.len(), "vectors.txt and expected.tsv disagree on the set");
+    assert_eq!(
+        checked,
+        want.len(),
+        "vectors.txt and expected.tsv disagree on the set"
+    );
 }
