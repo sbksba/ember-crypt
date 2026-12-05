@@ -1,0 +1,146 @@
+# One pipeline: check, build the site, publish it, then prove the published
+# site actually works. A pull request runs everything except the last two jobs.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A second push should cancel an in-flight run rather than queue behind it,
+# except on main, where every commit deserves its own deployment record.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # Fewer debug symbols, smaller cache, and nothing here needs a backtrace.
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  check:
+    name: fmt, clippy, tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the toolchain
+        run: rustup component add rustfmt clippy
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-check-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-check-${{ runner.os }}-
+
+      # RUST_LOCAL=1 picks the runner's toolchain instead of the podman image.
+      # The targets are the same ones a contributor runs locally.
+      - run: RUST_LOCAL=1 make check
+
+      - name: Validate every prefab
+        run: RUST_LOCAL=1 make prefabs
+
+      - name: The editor must still agree with the engine
+        run: make xcheck
+
+  build-site:
+    name: build the site
+    needs: check
+    runs-on: ubuntu-latest
+    env:
+      WASM_PACK_VERSION: "0.13.1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the wasm toolchain
+        run: rustup target add wasm32-unknown-unknown
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-wasm-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-wasm-${{ runner.os }}-
+
+      # Pinned and fetched as a binary: `cargo install wasm-pack` would rebuild
+      # it from source on every cold cache, for several minutes of nothing.
+      - name: Install wasm-pack ${{ env.WASM_PACK_VERSION }}
+        run: |
+          set -euo pipefail
+          url="https://github.com/rustwasm/wasm-pack/releases/download/v${WASM_PACK_VERSION}/wasm-pack-v${WASM_PACK_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSL "$url" -o /tmp/wasm-pack.tar.gz
+          tar -xzf /tmp/wasm-pack.tar.gz -C /tmp
+          install -m755 /tmp/wasm-pack-v${WASM_PACK_VERSION}-x86_64-unknown-linux-musl/wasm-pack /usr/local/bin/
+          wasm-pack --version
+
+      - name: Build _site
+        run: RUST_LOCAL=1 make site
+
+      - name: Report what will be published
+        run: |
+          echo "### Site contents" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          du -sh _site/* | sort -h >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: publish to Pages
+    if: github.ref == 'refs/heads/main'
+    needs: build-site
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  smoke:
+    name: check the live site
+    if: github.ref == 'refs/heads/main'
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      # Publishing a page whose game cannot boot is worse than not publishing:
+      # the landing page looks fine right up until someone presses play. These
+      # are the three ways that has actually happened — a missing asset, a
+      # .wasm served as something a browser refuses to stream-instantiate, and
+      # Jekyll quietly dropping files.
+      - name: The entry points and the wasm MIME type
+        env:
+          BASE: ${{ needs.deploy.outputs.page_url || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+        run: |
+          set -euo pipefail
+          base="${BASE%/}"
+          for path in "" "/play/" "/editor/" "/play/pkg/ocd_wasm.js"; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors --retry-delay 5 "$base$path")
+            echo "$code  $base$path"
+            [ "$code" = "200" ] || { echo "::error::$base$path returned $code"; exit 1; }
+          done
+          ct=$(curl -sSI "$base/play/pkg/ocd_wasm_bg.wasm" | tr -d '\r' | awk 'tolower($1)=="content-type:"{print $2}')
+          echo "wasm content-type: $ct"
+          case "$ct" in
+            application/wasm*) ;;
+            *) echo "::error::.wasm is served as '$ct', not application/wasm"; exit 1 ;;
+          esac

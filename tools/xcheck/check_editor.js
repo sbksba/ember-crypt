@@ -29,7 +29,10 @@ const el = (id) => (els[id] ??= Object.assign(anything(), {
 const ctx = vm.createContext({
   document: { getElementById: el, createElement: () => el('_' + Math.random()) },
   window: { addEventListener() {} }, navigator: { clipboard: { writeText: async () => {} } },
-  location: { href: 'http://localhost:8080/' }, URL: { createObjectURL: () => '', revokeObjectURL() {} },
+  // A real URL object, so location.hostname and `new URL(..., href)` behave as
+  // they do in a browser; the object-URL helpers are bolted on beside it.
+  location: Object.assign(new URL('http://localhost:8081/editor.html'), { protocol: 'http:' }),
+  URL: Object.assign(URL, { createObjectURL: () => '', revokeObjectURL() {} }),
   Blob: function () {}, TextEncoder, btoa, console,
 });
 vm.runInContext(script, ctx);

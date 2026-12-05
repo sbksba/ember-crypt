@@ -1,8 +1,19 @@
-# The Ember Crypt
+# Ember Crypt
 
-A playable demo of a turn-based dungeon crawler: one 7x7 room, two minions, one
-boss. Rules engine in Rust, web front-end through wasm, animations driven by an
-event stream.
+[![ci](https://github.com/sbksba/ember-crypt/actions/workflows/ci.yml/badge.svg)](https://github.com/sbksba/ember-crypt/actions/workflows/ci.yml)
+[![licence: MIT](https://img.shields.io/badge/licence-MIT-8f1519)](LICENSE)
+[![rust 1.87+](https://img.shields.io/badge/rust-1.87%2B-b7410e)](Cargo.toml)
+
+**[Play it](https://sbksba.github.io/ember-crypt/play/)** ·
+**[Draw a dungeon](https://sbksba.github.io/ember-crypt/editor/)** ·
+[About the project](https://sbksba.github.io/ember-crypt/)
+
+A turn-based dungeon crawler: a seeded dungeon, sleeping minions, and a boss
+arena whose threshold starts a clock you cannot outrun. Rules engine in Rust,
+web front-end through WebAssembly, animations driven by an event stream.
+
+Hand-made dungeons travel as links — the map *is* the URL, with no account and
+nothing uploaded anywhere. See [docs/MAKING-MAPS.md](docs/MAKING-MAPS.md).
 
 Inspired in spirit by *One Card Dungeon* — the mechanics are rewritten, not
 lifted. None of the original name, rules text or art is used.
@@ -26,6 +37,9 @@ make lan        # same, and print the address phones on your network use
 make bench N=500  # balance: two bots over 500 runs
 make check      # fmt --check, clippy and tests, as CI would
 ```
+
+Contributing is covered in [CONTRIBUTING.md](CONTRIBUTING.md), including the
+three contracts the tests defend and what to run before opening a pull request.
 
 If you prefer a local Rust toolchain (`rustup target add
 wasm32-unknown-unknown` plus `wasm-pack`), force it with `RUST_LOCAL=1 make
@@ -215,6 +229,34 @@ A run on a community map is `(fingerprint, seed, actions)` rather than
 produce an unreachable arena (it should always be zero — connectivity is
 structural) and the spread of approach lengths, because an average hides the bad
 cases: a dungeon three tiles long is as broken as one that never connects.
+
+---
+
+## The published site
+
+`https://sbksba.github.io/ember-crypt/` is built and deployed by the `ci`
+workflow on every push to `main`. It carries the landing page, the game at
+`/play/` and the editor at `/editor/`.
+
+```sh
+make site         # build _site exactly as the workflow does
+make serve-site   # and serve it on :8082, from a subpath
+```
+
+The preview deliberately mounts the build under `/ember-crypt/` instead of `/`,
+because Pages publishes a project site under a path: an absolute URL that only
+works at a domain root then fails locally rather than after deploying.
+
+Two things the workflow checks that are easy to get wrong and silent when you
+do. `_site/.nojekyll` stops Pages running the tree through Jekyll, which drops
+files whose names begin with an underscore — wasm-pack emits some. And after
+deploying, a smoke job fetches the three entry points and asserts the `.wasm`
+comes back as `application/wasm`; a browser refuses to stream-instantiate it
+otherwise, and the landing page looks perfectly fine right up until someone
+presses play.
+
+Enabling this on a fresh fork takes one setting: **Settings → Pages → Source →
+GitHub Actions**. Without it the deploy job fails with a permissions error.
 
 ---
 
@@ -417,23 +459,33 @@ silent 404s.
 ## Project status
 
 `make check` is the single command that says whether the tree is healthy:
-formatting, clippy under `-D warnings`, and the tests.
+formatting, clippy under `-D warnings`, and the tests. CI runs the same targets.
 
 Verified:
 
-- `ocd-core` compiles and 14 integration tests pass (deterministic replay,
-  movement costs, ranges and lines of sight, boss telegraph, freeze, end
-  conditions, applicability of legal actions);
+- 31 tests pass — deterministic replay, movement costs, ranges and lines of
+  sight, symmetric field of view, boss telegraph, the arena clock, applicability
+  of every legal action, the prefab format and its round trip, and connectivity
+  of 200 generated dungeons;
+- clippy is clean under `-D warnings`, and `cargo fmt --check` passes;
+- the editor agrees with the engine on 16 shared vectors, both sides held to the
+  same contract file;
 - `ocd-cli` plays full runs and revalidates every log through `replay`;
-- `ocd-wasm` type-checks;
-- the isometric projection is tested (exact round trip over all 49 tiles);
-- the nginx configuration is validated and serves `.wasm` as `application/wasm`;
-- both dictionaries cover exactly the same 36 keys, every key used in the code
-  exists, and every selector the JavaScript queries is present in the markup;
-- the front-end runs in a browser.
+- the landing page renders without console errors or horizontal overflow at
+  1280px and at 390px, and the site serves correctly from a repository subpath.
 
-Next steps: several rooms chained together, pickups, a second attack pattern for
-the warden, and a daily-seed mode — which is where Elixir earns its keep.
+Not verified here:
+
+- the game itself has not been rendered since the dungeon work — the wasm
+  toolchain was unavailable in the environment these last changes were written
+  in, so `web/pkg` could not be built. The first `make serve` after pulling is
+  the real test;
+- the published site has never been deployed; the workflow's smoke job is what
+  will say whether Pages serves the `.wasm` with the right type.
+
+Next steps: Johnn Four's five-room structure as a template of *roles* rather
+than rectangles, locked doors and levers so a room can pose a puzzle instead of
+a fight, and a daily-seed mode — which is where Elixir earns its keep.
 
 ---
 

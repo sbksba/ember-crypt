@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Crypt — a turn-based dungeon crawler in Rust and WebAssembly</title>
+<meta name="description" content="One room, one warden, one clock. A turn-based dungeon crawler whose rules engine knows nothing about the screen, and whose maps fit in a link.">
+<meta property="og:title" content="Ember Crypt">
+<meta property="og:description" content="A turn-based dungeon crawler in Rust and WebAssembly. The rules engine knows nothing about the screen, and a whole run fits in a URL.">
+<meta property="og:type" content="website">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M8 1c2 3 4 4.5 4 7a4 4 0 0 1-8 0c0-2.5 2-4 4-7z' fill='%23ff8a34'/></svg>">
+<style>
+:root{
+  --pitch:#141110; --stone:#221d1a; --stone-hi:#2d2622; --edge:#453a31;
+  --blood:#8f1519; --blood-hi:#cf2b26; --ember:#ff8a34;
+  --bone:#e6dcc6; --dust:#9a8d79; --faint:#6d6252;
+  --display:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--pitch); color:var(--bone);
+  font:17px/1.65 var(--sans); -webkit-text-size-adjust:100%;
+}
+.shell{max-width:62rem;margin:0 auto;padding:0 1.25rem}
+a{color:var(--bone)}
+h2{font:400 1.6rem/1.2 var(--display);margin:0 0 .5rem}
+h3{font:500 1rem/1.3 var(--sans);margin:0 0 .35rem}
+p{margin:0 0 1rem;max-width:62ch}
+section{padding:3.5rem 0;border-top:1px solid #241f1b}
+
+/* --- hero --------------------------------------------------------------- */
+.hero{padding:3.5rem 0 3rem;border-top:0}
+.hero__grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);
+  gap:2.5rem;align-items:center}
+.hero__title{font:400 clamp(2.6rem,7vw,4rem)/0.95 var(--display);margin:0 0 .6rem;
+  letter-spacing:-.01em}
+.hero__title i{display:block;font-style:normal;color:var(--ember)}
+.hero__pitch{font-size:1.08rem;color:var(--dust);max-width:34ch}
+.hero__board{width:100%;height:auto;display:block;
+  filter:drop-shadow(0 18px 30px rgba(0,0,0,.6))}
+.ember{animation:breathe 3.2s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.45;r:3}}
+
+.actions{display:flex;gap:.7rem;flex-wrap:wrap;margin:1.6rem 0 1rem}
+.btn{display:inline-block;padding:.72rem 1.3rem;border-radius:3px;text-decoration:none;
+  font-size:.95rem;border:1px solid var(--edge);background:var(--stone);color:var(--bone)}
+.btn--play{font-family:var(--display);font-size:1.05rem;
+  background:linear-gradient(var(--blood-hi),var(--blood));border-color:#5e0d10}
+.meta{font-size:.8rem;color:var(--faint);margin:0}
+.meta code{font-family:var(--mono);font-size:.76rem;color:var(--dust)}
+
+/* --- contracts: the engineering claims ---------------------------------- */
+.claims{display:grid;gap:1.6rem;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));
+  margin-top:2rem}
+.claim{border-left:2px solid var(--blood);padding-left:1rem;border-radius:0}
+.claim p{font-size:.92rem;color:var(--dust);margin-bottom:.6rem}
+.claim .proof{font:400 .74rem/1.5 var(--mono);color:var(--faint);display:block}
+.claim .proof b{color:var(--ember);font-weight:400}
+
+pre{background:#0d0b0a;border:1px solid #241f1b;border-radius:3px;
+  padding:.9rem 1rem;overflow-x:auto;font:400 .78rem/1.45 var(--mono);color:#b9ad96;
+  margin:0 0 1rem}
+pre b{color:var(--ember);font-weight:400}
+pre i{color:var(--dust);font-style:normal}
+
+/* --- two-column prose + figure ------------------------------------------ */
+.split{display:grid;gap:2.2rem;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  align-items:start}
+.panel{background:linear-gradient(var(--stone-hi),var(--stone));
+  border:1px solid var(--edge);border-top:2px solid var(--ember);
+  border-radius:3px;padding:1.1rem 1.2rem}
+.panel h3{margin-bottom:.5rem}
+.panel p{font-size:.9rem;color:var(--dust);margin-bottom:.6rem}
+.panel p:last-child{margin-bottom:0}
+
+.facts{list-style:none;margin:1.4rem 0 0;padding:0;display:grid;gap:.55rem;
+  grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))}
+.facts li{font-size:.85rem;color:var(--dust);border-top:1px solid #2b2521;padding-top:.5rem}
+.facts b{display:block;font:400 1.5rem/1.1 var(--display);color:var(--bone)}
+
+footer{padding:2.5rem 0 3.5rem;border-top:1px solid #241f1b;
+  font-size:.84rem;color:var(--faint)}
+footer a{color:var(--dust)}
+.footer__row{display:flex;gap:1.4rem;flex-wrap:wrap;justify-content:space-between}
+
+@media (max-width:760px){
+  /* `1fr` is `minmax(auto,1fr)`, so a wide <pre> would widen the whole page
+     instead of scrolling inside its own box. */
+  .hero__grid,.split{grid-template-columns:minmax(0,1fr)}
+  .hero{padding-top:2.2rem}
+  section{padding:2.6rem 0}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms!important;transition-duration:.001ms!important}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+
+<header class="hero shell">
+  <div class="hero__grid">
+    <div>
+      <h1 class="hero__title">Ember<i>Crypt</i></h1>
+      <p class="hero__pitch">A turn-based dungeon crawler in Rust and WebAssembly.
+        The rules engine knows nothing about the screen, and a whole run fits in a URL.</p>
+      <div class="actions">
+        <a class="btn btn--play" href="play/">Enter the crypt</a>
+        <a class="btn" href="editor/">Draw a dungeon</a>
+        <a class="btn" href="https://github.com/{{REPO}}">Source</a>
+      </div>
+      <p class="meta">Runs entirely in the browser — no account, no server.
+        Add <code>?tilt=0.5</code> to the game URL to change the camera angle.</p>
+    </div>
+    <!--HERO-->
+  </div>
+</header>
+
+<main>
+<section class="shell">
+  <h2>Three contracts hold it together</h2>
+  <p>Every interesting property of this codebase follows from one of three rules,
+     and each one is guarded by a test rather than by good intentions.</p>
+
+  <div class="claims">
+    <div class="claim">
+      <h3>A run is a seed and a list of actions</h3>
+      <p>The generator is seeded and the PRNG is part of the state, so replaying
+         the same actions rebuilds the same run bit for bit. Undo is a replay of
+         the truncated log; a server can revalidate a score without duplicating a
+         single rule.</p>
+      <span class="proof">guarded by <b>a_run_replays_exactly_from_its_seed</b></span>
+    </div>
+
+    <div class="claim">
+      <h3>The core narrates, the view stages</h3>
+      <p>Applying an action returns the new state <em>and</em> the list of what
+         happened. Animating from a diff cannot work: you would learn that a
+         creature moved, not which way it went. No event carries a duration —
+         timing belongs entirely to the renderer.</p>
+      <span class="proof">guarded by <b>events_never_carry_a_duration</b></span>
+    </div>
+
+    <div class="claim">
+      <h3>The interface does not know the rules</h3>
+      <p>The UI asks the engine which actions are legal and greys out the rest.
+         Fog makes this sharper than it sounds — a tile you can reach but cannot
+         see is not a legal move.</p>
+      <span class="proof">guarded by <b>every_legal_action_is_actually_applicable</b></span>
+    </div>
+  </div>
+
+  <ul class="facts">
+    <li><b>31</b>tests, no mocks</li>
+    <li><b>3</b>crates: core, CLI, wasm</li>
+    <li><b>0</b>dependencies in the engine by default</li>
+    <li><b>2</b>languages in the UI, English and French</li>
+  </ul>
+</section>
+
+<section class="shell">
+  <h2>Dungeons are generated, rooms are drawn</h2>
+  <div class="split">
+    <div>
+      <p>The layout comes from the seed, but the boss room is authored by hand as
+         a text grid — the same grid the debug view prints. Corridors attach to a
+         <code>+</code> door rather than wherever the geometry lands them, so a
+         carefully drawn wall never gets punched through.</p>
+      <p>A browser editor paints these, previews them in the game's own isometric
+         projection, and copies a share link. Anyone can draw a dungeon and send
+         it to a friend: the map <em>is</em> the link, with no account and nothing
+         uploaded anywhere.</p>
+      <div class="actions">
+        <a class="btn" href="editor/">Open the editor</a>
+        <a class="btn" href="https://github.com/{{REPO}}/blob/main/docs/MAKING-MAPS.md">Map-making guide</a>
+      </div>
+    </div>
+    <div>
+<pre><i># ocd-core/prefabs/chandelier.map</i>
+name: chandelier
+kind: arena
+---
+#####<b>+</b>#####
+#<b>*</b>.......<b>*</b>#
+#....<b>w</b>....#
+#..#...#..#
+#....<b>W</b>....#
+#..#.,.#..#
+#....<b>w</b>....#
+#<b>*</b>.......<b>*</b>#
+#####<b>+</b>#####</pre>
+      <p class="meta">The editor re-implements validation in JavaScript so it can
+        react while you draw. A cross-check holds both implementations to the same
+        contract file, so it can never export a dungeon the engine would refuse.</p>
+    </div>
+  </div>
+</section>
+
+<section class="shell">
+  <h2>Balanced against bots, not against a hunch</h2>
+  <div class="split">
+    <div>
+      <p>A native binary plays the game without a browser, which makes tuning
+         measurable. Two deliberately limited bots bracket the difficulty: one
+         charges and never retreats, the other stalls and dodges. Both should
+         lose, for opposite reasons.</p>
+      <p>The same binary surveys the generator across hundreds of seeds and
+         reports unreachable arenas and the spread of approach lengths — because
+         an average hides the bad cases, and a dungeon three tiles long is as
+         broken as one that never connects.</p>
+    </div>
+    <div>
+<pre>$ make survey N=400
+400 seeds surveyed
+  unreachable arena : <b>0</b>
+  approach length   : min 15 / median 30 / max 64
+  walkable tiles    : avg 244 of 825</pre>
+      <div class="panel">
+        <h3>Why the clock exists</h3>
+        <p>An early build let the cautious bot survive 171 rounds without ever
+          winning: on a small grid you can simply run away forever. The crypt now
+          drains you once you cross into the boss room, which is what turns a
+          stalemate into a fight.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="shell">
+  <h2>Built and shipped from one command</h2>
+  <p>Everything runs in a container by default, so contributing needs Podman and
+     nothing else — no rustup, no wasm toolchain on your machine. The same
+     <code>make</code> targets run locally and in CI, so there is no second,
+     invisible build to keep in step.</p>
+<pre>$ make check     <i># fmt, clippy with -D warnings, 31 tests</i>
+$ make serve     <i># build the wasm and play on :8080</i>
+$ make lan       <i># same, plus a QR code for phones on your network</i>
+$ make site      <i># build exactly what this page is served from</i></pre>
+</section>
+</main>
+
+<footer class="shell">
+  <div class="footer__row">
+    <span>Ember Crypt — MIT licensed. Inspired in spirit by
+      <i>One Card Dungeon</i>; the mechanics are rewritten, not lifted.</span>
+    <span><a href="https://github.com/{{REPO}}">github.com/{{REPO}}</a></span>
+  </div>
+</footer>
+
+</body>
+</html>

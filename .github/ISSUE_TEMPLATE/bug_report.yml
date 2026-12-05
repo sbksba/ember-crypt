@@ -1,0 +1,39 @@
+name: Bug report
+description: Something behaves wrongly in the game, the editor or the tools.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Runs are deterministic: a seed plus the actions you took rebuilds your
+        exact game. The seed alone usually turns "it happened once" into a test
+        case, so please include it.
+  - type: input
+    id: seed
+    attributes:
+      label: Seed
+      description: Shown under the action bar, and in the URL after `?seed=`.
+      placeholder: "1842337001"
+  - type: input
+    id: share
+    attributes:
+      label: Share link
+      description: Only for a hand-made dungeon — the `?map=` link carries the whole map.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: console
+    attributes:
+      label: Browser console
+      description: Anything red in the developer tools. Leave blank if it is not a browser bug.
+      render: text
+  - type: input
+    id: where
+    attributes:
+      label: Browser and platform
+      placeholder: "Firefox 141, Fedora 42 / Safari, iOS 18"

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ember Crypt — prefab editor</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M8 1c2 3 4 4.5 4 7a4 4 0 0 1-8 0c0-2.5 2-4 4-7z' fill='%23ff8a34'/></svg>">
 <style>
 :root{--stone:#221d1a;--stone-hi:#332b25;--edge:#4a3f36;--bone:#e6dcc6;--blood:#8f1519;--ember:#ff8a34}
 *{box-sizing:border-box}
@@ -425,6 +426,19 @@ reset(11, 9);
 #####+#####`.split('\n').forEach((r, y) => [...r].forEach((c, x) => { cells[y * 11 + x] = c; }));
 setBrush('#');
 document.getElementById('kind').value = 'arena';
+
+// Point the share link at the game that sits next to this editor. Published
+// side by side the two are `/editor/` and `/play/`, so a link copied from the
+// hosted editor has to reach the hosted game — the localhost default in the
+// markup is only right when you are actually working on localhost.
+(function defaultGameAddress() {
+  // On a developer machine the two are served separately — `make editor` on
+  // 8081, `make serve` on 8080 — so the markup default is already right there.
+  if (location.protocol === 'file:') return;
+  if (['localhost', '127.0.0.1', '::1'].includes(location.hostname)) return;
+  document.getElementById('game').value = new URL('../play/', location.href).href;
+})();
+
 render();
 </script>
 </body>
