@@ -133,12 +133,18 @@ jobs:
         run: |
           set -euo pipefail
           base="${BASE%/}"
+          # -L follows redirects, and %{http_code} then reports the final hop.
+          # Pages 301s a directory URL that arrives without its trailing slash,
+          # so without this the root is reported as a failure while serving
+          # perfectly well.
           for path in "" "/play/" "/editor/" "/play/pkg/ocd_wasm.js"; do
-            code=$(curl -sS -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors --retry-delay 5 "$base$path")
+            code=$(curl -sSL -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors --retry-delay 5 "$base$path")
             echo "$code  $base$path"
             [ "$code" = "200" ] || { echo "::error::$base$path returned $code"; exit 1; }
           done
-          ct=$(curl -sSI "$base/play/pkg/ocd_wasm_bg.wasm" | tr -d '\r' | awk 'tolower($1)=="content-type:"{print $2}')
+          # -I alone would report the redirect's own (absent) content type, so
+          # follow here too and keep the last Content-Type seen.
+          ct=$(curl -sSIL "$base/play/pkg/ocd_wasm_bg.wasm" | tr -d '\r' | awk 'tolower($1)=="content-type:"{print $2}' | tail -1)
           echo "wasm content-type: $ct"
           case "$ct" in
             application/wasm*) ;;
