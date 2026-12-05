@@ -1,0 +1,9 @@
+# Commits to skip when running git blame: formatting-only changes.
+#
+# Turn it on once per clone:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+#
+# Hashes are per-repository, so this file is generated rather than hand-written
+# — a rebase, a `git am` or a fresh clone of a rewritten history all invalidate
+# it. Regenerate after merging anything formatting-only:
+#   make blame-ignore

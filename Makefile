@@ -63,6 +63,7 @@ help:
 	@echo "  make prefabs         validate every file in ocd-core/prefabs"
 	@echo "  make editor          serve the prefab editor on :$(EDITOR_PORT)"
 	@echo "  make xcheck          check the editor still agrees with the engine"
+	@echo "  make blame-ignore    refresh .git-blame-ignore-revs from the history"
 	@echo "  make validate MAP=   parse and check a community map"
 	@echo "  make play-map MAP=   watch a bot play one"
 	@echo "  make share MAP=      print a share link for one"
@@ -121,6 +122,15 @@ prefabs: $(TOOLCHAIN)
 # the dev image carries no Node.
 xcheck:
 	node tools/xcheck/check_editor.js
+
+# Collect every formatting-only commit so `git blame` can skip them. Hashes are
+# per-repository — a rebase or a `git am` gives the same change a new one — so
+# the list is derived from the history rather than maintained by hand.
+blame-ignore:
+	@grep '^#' .git-blame-ignore-revs > .git-blame-ignore-revs.new
+	@git log --format='%H %s' | awk '$$2 == "style:" { print $$1 }' >> .git-blame-ignore-revs.new
+	@mv .git-blame-ignore-revs.new .git-blame-ignore-revs
+	@echo "$$(grep -c '^[0-9a-f]' .git-blame-ignore-revs) formatting commit(s) listed"
 
 # Plain HTML with no build step, so file:// works too — this just avoids
 # clipboard and download restrictions some browsers put on local files.
