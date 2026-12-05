@@ -1,6 +1,6 @@
 # Ember Crypt
 
-[![ci](https://github.com/sbksba/ember-crypt/actions/workflows/ci.yml/badge.svg)](https://github.com/sbksba/ember-crypt/actions/workflows/ci.yml)
+[![ci](https://github.com/sbksba/ember-crypt/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sbksba/ember-crypt/actions/workflows/ci.yml)
 [![licence: MIT](https://img.shields.io/badge/licence-MIT-8f1519)](LICENSE)
 [![rust 1.87+](https://img.shields.io/badge/rust-1.87%2B-b7410e)](Cargo.toml)
 
