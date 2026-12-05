@@ -6,7 +6,7 @@
 // The interface never recomputes a rule: it asks `game.hints()` and greys out
 // accordingly. If a button is enabled, its action is legal.
 
-import init, { Game } from '../pkg/ocd_wasm.js';
+import init, { Game, decodeShare, inspectMap } from '../pkg/ocd_wasm.js';
 import { BOARD_W, BOARD_H, TILE_W, TILE_H, WALL_H, project, depth, setGrid } from './iso.js';
 import { Fx } from './fx.js';
 import { Director } from './anim.js';
@@ -353,9 +353,16 @@ class App {
     this.wire();
   }
 
-  start(seed) {
+  /**
+   * Starts a run. `mapText` plays a community dungeon instead of a generated
+   * one; the seed still drives crits, spawns and the warden, so a shared map
+   * replays from `(map, seed, actions)` exactly as a generated one does from
+   * `(seed, actions)`.
+   */
+  start(seed, mapText = this.mapText) {
     this.seed = seed >>> 0;
-    this.game = new Game(this.seed);
+    this.mapText = mapText;
+    this.game = mapText ? Game.fromMap(mapText, this.seed) : new Game(this.seed);
     this.armed = null;
     this.scene.hideEnd();
     this.scene.fx.clear();
@@ -397,7 +404,7 @@ class App {
    *  play never drops the player into a finished board. */
   showMenu() {
     this.scene.hideEnd();
-    this.start(randomSeed());
+    this.start(randomSeed(), this.mapText);
     this.root.querySelector('#menu').hidden = false;
   }
 
@@ -430,6 +437,7 @@ class App {
       this.refreshHints();
     });
     this.root.querySelector('#play').addEventListener('click', () => this.hideMenu());
+    this.root.querySelector('#map-load').addEventListener('click', () => this.loadMap());
     this.root.querySelector('#to-menu').addEventListener('click', () => this.showMenu());
     this.root.querySelector('#again').addEventListener('click', () => this.start(randomSeed()));
     this.root.querySelector('#new').addEventListener('click', () => this.start(randomSeed()));
@@ -455,6 +463,23 @@ class App {
       speed.textContent = `×${next}`;
       this.director.setSpeed(next);
     });
+  }
+
+  /** Validates pasted map text and, if it is playable, starts a run on it. */
+  loadMap(text = this.root.querySelector('#map-text').value) {
+    const msg = this.root.querySelector('#map-msg');
+    try {
+      const report = inspectMap(text);
+      if (report.issues.length) throw new Error(report.issues.join('; '));
+      this.start(randomSeed(), text);
+      msg.className = 'ok';
+      msg.textContent = t('mapLoaded', report.name);
+      return true;
+    } catch (err) {
+      msg.className = 'bad';
+      msg.textContent = t('mapRejected', err?.message ?? err);
+      return false;
+    }
   }
 
   arm(id) {
@@ -551,8 +576,27 @@ init()
     // A run is always set up first, so the board is drawn behind the menu
     // rather than showing an empty stage. `?seed=` skips the menu entirely,
     // which keeps shared links landing straight in the fight.
-    const seed = Number(new URLSearchParams(location.search).get('seed'));
-    if (Number.isFinite(seed) && seed) {
+    const params = new URLSearchParams(location.search);
+    const seed = Number(params.get('seed'));
+
+    // A shared dungeon travels as one link, so the game accepts community maps
+    // with no backend at all.
+    const code = params.get('map');
+    let shared = null;
+    if (code) {
+      try {
+        shared = decodeShare(code);
+        document.querySelector('#map-text').value = shared;
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    if (shared && app.loadMap(shared) && Number.isFinite(seed) && seed) {
+      app.hideMenu();
+    } else if (shared) {
+      app.showMenu();
+    } else if (Number.isFinite(seed) && seed) {
       app.hideMenu();
       app.start(seed);
     } else {

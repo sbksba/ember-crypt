@@ -35,7 +35,8 @@ impl Pos {
     /// The four orthogonal neighbours, unfiltered. Callers clip against `Dims`.
     pub fn neighbors(self) -> impl Iterator<Item = Pos> {
         const D: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
-        D.iter().map(move |(dx, dy)| Pos::new(self.x + dx, self.y + dy))
+        D.iter()
+            .map(move |(dx, dy)| Pos::new(self.x + dx, self.y + dy))
     }
 
     /// Unit direction if the two tiles are axis-aligned, otherwise `None`.
@@ -127,7 +128,8 @@ impl Rect {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = Pos> + '_ {
-        (self.y..self.y + self.h).flat_map(move |y| (self.x..self.x + self.w).map(move |x| Pos::new(x, y)))
+        (self.y..self.y + self.h)
+            .flat_map(move |y| (self.x..self.x + self.w).map(move |x| Pos::new(x, y)))
     }
 }
 

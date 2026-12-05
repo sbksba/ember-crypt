@@ -14,7 +14,9 @@ IMAGE_DEV := ember-crypt-dev
 IMAGE_WEB := ember-crypt
 PORT        ?= 8080
 EDITOR_PORT ?= 8081
+SITE_PORT   ?= 8082
 SEED        ?= 42
+MAP         ?= ocd-core/prefabs/example-dungeon.map
 N           ?= 500
 
 PODMAN := $(shell command -v podman 2>/dev/null)
@@ -45,7 +47,7 @@ else
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help test bench wasm serve serve-local lan map survey prefabs editor image dev-image fmt clippy check clean clean-volumes
+.PHONY: help bench blame-ignore check clean clean-volumes clippy dev-image editor fmt image lan map play-map prefabs serve serve-local serve-site share site survey test validate wasm xcheck
 
 help:
 	@echo "The Ember Crypt"
@@ -61,6 +63,13 @@ help:
 	@echo "  make survey [N=500]  scan seeds for unreachable or stunted dungeons"
 	@echo "  make prefabs         validate every file in ocd-core/prefabs"
 	@echo "  make editor          serve the prefab editor on :$(EDITOR_PORT)"
+	@echo "  make xcheck          check the editor still agrees with the engine"
+	@echo "  make blame-ignore    refresh .git-blame-ignore-revs from the history"
+	@echo "  make site            build the public site into _site/"
+	@echo "  make serve-site      build it and serve it on :$(SITE_PORT)"
+	@echo "  make validate MAP=   parse and check a community map"
+	@echo "  make play-map MAP=   watch a bot play one"
+	@echo "  make share MAP=      print a share link for one"
 	@echo ""
 	@echo "  make image           build the delivery image only"
 	@echo "  make fmt clippy      format and lint"
@@ -110,11 +119,47 @@ prefabs: $(TOOLCHAIN)
 	done
 	@echo "all prefabs valid"
 
+# The editor re-implements validation and share links in JavaScript. This holds
+# it to tools/xcheck/expected.tsv, the same contract the Rust test uses, so the
+# editor can never export a dungeon the game would refuse. Runs on the host:
+# the dev image carries no Node.
+xcheck:
+	node tools/xcheck/check_editor.js
+
+# Collect every formatting-only commit so `git blame` can skip them. Hashes are
+# per-repository — a rebase or a `git am` gives the same change a new one — so
+# the list is derived from the history rather than maintained by hand.
+blame-ignore:
+	@grep '^#' .git-blame-ignore-revs > .git-blame-ignore-revs.new
+	@git log --format='%H %s' | awk '$$2 == "style:" { print $$1 }' >> .git-blame-ignore-revs.new
+	@mv .git-blame-ignore-revs.new .git-blame-ignore-revs
+	@echo "$$(grep -c '^[0-9a-f]' .git-blame-ignore-revs) formatting commit(s) listed"
+
 # Plain HTML with no build step, so file:// works too — this just avoids
 # clipboard and download restrictions some browsers put on local files.
 editor:
 	@echo "-> http://localhost:$(EDITOR_PORT)/editor.html (Ctrl-C to stop)"
 	@cd tools && python3 -m http.server $(EDITOR_PORT)
+
+validate: $(TOOLCHAIN)
+	$(RUN) cargo run --release -p ocd-cli -- --validate $(MAP)
+
+play-map: $(TOOLCHAIN)
+	$(RUN) cargo run --release -p ocd-cli -- --play-map $(MAP) --seed $(SEED)
+
+share: $(TOOLCHAIN)
+	$(RUN) cargo run --release -p ocd-cli -- --share $(MAP)
+
+# The landing page, the game and the editor, assembled exactly as GitHub Pages
+# serves them. The deploy workflow runs this same script, so what you check
+# locally is what gets published.
+site: wasm
+	python3 site/build.py
+
+# Serve _site the way Pages does, from a subpath, so a link or an asset that
+# only works at a domain root fails here rather than after deploying.
+serve-site: site
+	python3 site/serve.py $(SITE_PORT)
 
 image: wasm
 	$(PODMAN) build -f Containerfile -t $(IMAGE_WEB) .
@@ -180,7 +225,7 @@ check: $(TOOLCHAIN)
 	$(RUN) cargo test -p ocd-core
 
 clean:
-	rm -rf target web/pkg
+	rm -rf target web/pkg _site
 
 clean-volumes:
 	-$(PODMAN) volume rm ember-cargo-registry ember-cargo-target ember-tool-cache

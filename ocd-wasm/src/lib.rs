@@ -3,10 +3,12 @@
 //! in `ocd-core`.
 
 use ocd_core::event::Phase;
+use ocd_core::prefab::{self, Kind as PrefabKind};
 use ocd_core::rules::{legal_actions, reachable_tiles};
+use ocd_core::share;
 use ocd_core::state::{Entity, Tile};
+use ocd_core::{apply, new_game, new_game_from, Action, Event, State};
 use ocd_core::{Dims, Rect};
-use ocd_core::{apply, new_game, Action, Event, State};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
@@ -97,6 +99,10 @@ pub struct Game {
     state: State,
     /// Action log. With the seed, it is enough to replay the whole run.
     log: Vec<Action>,
+    /// Identity of the map this run is being played on. `None` means the
+    /// generated dungeon; a community map carries its fingerprint, so a score
+    /// is `(fingerprint, seed, actions)` and cannot be moved to another map.
+    map: Option<u64>,
 }
 
 #[wasm_bindgen]
@@ -106,7 +112,37 @@ impl Game {
         Game {
             state: new_game(seed as u64),
             log: Vec::new(),
+            map: None,
         }
+    }
+
+    /// Builds a run on a community map. The text is untrusted: it is parsed and
+    /// validated here, and every failure comes back as a readable message
+    /// rather than a panic across the wasm boundary.
+    #[wasm_bindgen(js_name = fromMap)]
+    pub fn from_map(text: &str, seed: f64) -> Result<Game, JsValue> {
+        let plan = prefab::parse(text).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        if plan.kind != PrefabKind::Dungeon {
+            return Err(JsValue::from_str(&format!(
+                "this is a {:?}, not a dungeon",
+                plan.kind
+            )));
+        }
+        let state = new_game_from(seed as u64, &plan).map_err(|issues| {
+            let joined: Vec<String> = issues.iter().map(|i| i.to_string()).collect();
+            JsValue::from_str(&joined.join("; "))
+        })?;
+        Ok(Game {
+            state,
+            log: Vec::new(),
+            map: Some(prefab::fingerprint(text)),
+        })
+    }
+
+    /// Fingerprint of the map, as hex, or an empty string for a generated run.
+    #[wasm_bindgen(getter, js_name = mapId)]
+    pub fn map_id(&self) -> String {
+        self.map.map(|h| format!("{h:016x}")).unwrap_or_default()
     }
 
     /// Current state, for the initial render or a resynchronisation.
@@ -173,6 +209,42 @@ impl Game {
     pub fn seed(&self) -> f64 {
         self.state.seed as f64
     }
+}
+
+/// Turns a share code back into map text. Separate from `Game::fromMap` so the
+/// UI can show what a link contains before committing to playing it.
+#[wasm_bindgen(js_name = decodeShare)]
+pub fn decode_share(code: &str) -> Result<String, JsValue> {
+    share::decode(code).map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
+#[wasm_bindgen(js_name = encodeShare)]
+pub fn encode_share(text: &str) -> String {
+    share::encode(text)
+}
+
+/// Parses and validates without building a run, for an editor or an import box.
+#[wasm_bindgen(js_name = inspectMap)]
+pub fn inspect_map(text: &str) -> Result<JsValue, JsValue> {
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Report {
+        name: String,
+        kind: PrefabKind,
+        w: i32,
+        h: i32,
+        fingerprint: String,
+        issues: Vec<String>,
+    }
+    let p = prefab::parse(text).map_err(|e| JsValue::from_str(&e.to_string()))?;
+    to_js(&Report {
+        name: p.name.clone(),
+        kind: p.kind,
+        w: p.w,
+        h: p.h,
+        fingerprint: format!("{:016x}", prefab::fingerprint(text)),
+        issues: prefab::validate(&p).iter().map(|i| i.to_string()).collect(),
+    })
 }
 
 /// Revalidates a run from `(seed, actions)`. Same function a server would call:

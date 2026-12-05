@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="dark">
 <title>Ember Crypt</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M8 1c2 3 4 4.5 4 7a4 4 0 0 1-8 0c0-2.5 2-4 4-7z' fill='%23ff8a34'/></svg>">
 </head>
 <body>
 <!-- Player-facing copy lives in web/js/i18n.js. Elements carrying `data-i18n`
@@ -74,6 +75,12 @@
       <p class="card__legend" data-i18n="menuLanguage"></p>
       <div class="langs" id="langs" role="group"></div>
       <button id="play" class="btn btn--primary" type="button" data-i18n="menuPlay"></button>
+      <details class="import">
+        <summary data-i18n="menuCustom"></summary>
+        <textarea id="map-text" spellcheck="false" placeholder="name: ...&#10;kind: dungeon&#10;---&#10;####"></textarea>
+        <button id="map-load" class="btn btn--ghost" type="button" data-i18n="menuLoadMap"></button>
+        <p id="map-msg" aria-live="polite"></p>
+      </details>
     </div>
   </div>
 

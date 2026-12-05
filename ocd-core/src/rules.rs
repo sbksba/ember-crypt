@@ -26,8 +26,6 @@ const DECAY_STEP: u32 = 3;
 // Movement
 // ---------------------------------------------------------------------------
 
-
-
 /// Cost to enter a tile, and the tile it was reached from (`None` at the
 /// origin).
 pub type Step = (u32, Option<Pos>);
@@ -53,7 +51,10 @@ pub fn reach(state: &State, from: Pos, budget: u32) -> Reach {
             .unwrap();
         frontier.remove(i);
 
-        if best[dims.index(pos)].map(|(c, _)| c < cost).unwrap_or(false) {
+        if best[dims.index(pos)]
+            .map(|(c, _)| c < cost)
+            .unwrap_or(false)
+        {
             continue;
         }
         for nb in pos.neighbors() {

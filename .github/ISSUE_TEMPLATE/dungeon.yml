@@ -1,0 +1,30 @@
+name: Share a dungeon
+description: Submit a hand-made dungeon for other people to play.
+labels: [dungeon]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Draw it in the [editor](https://sbksba.github.io/ember-crypt/editor/),
+        then paste what it gives you. The editor refuses to export a dungeon the
+        engine would reject, so if it let you copy a link, it is playable.
+  - type: input
+    id: link
+    attributes:
+      label: Share link
+      description: The button copies it. The map travels inside the link; nothing is uploaded.
+    validations:
+      required: true
+  - type: textarea
+    id: map
+    attributes:
+      label: Map text
+      description: The editor's text panel, pasted. This is what makes the dungeon reviewable in a diff.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What makes it interesting
+      description: The idea behind it, and roughly how hard it is meant to be.
