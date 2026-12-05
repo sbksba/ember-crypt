@@ -1,0 +1,26 @@
+# Action versions rot in a way nothing in the repository notices: a workflow
+# keeps passing while the runtime it targets is deprecated, until one day the
+# runner drops it. Dependabot is the only thing that watches for that.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      # One pull request for all of them: these move together, and reviewing
+      # four near-identical bumps separately is how they end up ignored.
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "build"
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      cargo:
+        patterns: ["*"]
+    commit-message:
+      prefix: "build"
